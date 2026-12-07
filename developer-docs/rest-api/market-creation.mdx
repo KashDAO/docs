@@ -4,10 +4,12 @@ description: 'Draft a market with the Kash market assistant from your own app: s
 ---
 
 <Warning>
-**Preview.** The market creation API is switched off until it launches. Until then a key that holds `markets:write` gets `503 ROUTE_DISABLED` from every route on this page, and a key without it gets `403 INSUFFICIENT_SCOPE`. The routes and the SDK methods may still change before launch.
+**Preview.** The routes and the SDK methods may still change. A key without `markets:write` gets `403 INSUFFICIENT_SCOPE` from every route on this page, and while market creation through the API is switched off a key with it gets `503 ROUTE_DISABLED`.
 </Warning>
 
 The market creation API lets your server hold the conversation a user would have with the market assistant in the Kash app. You start a conversation for the user, send their messages, and read the assistant's replies, which draft the market. Market text (title, description, resolution criteria and outcome labels) is drafted in English whatever language the user writes in.
+
+New to these routes? Start with the walkthrough, [Draft a market through the API](/developer-docs/rest-api/create-a-market).
 
 | Method | Path | Scope | Rate-limit class | Idempotency-Key |
 | ------ | ---- | ----- | ---------------- | --------------- |

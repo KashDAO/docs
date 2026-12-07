@@ -33,7 +33,7 @@ The **rate-limit class** says which budget a request draws from: `read` routes u
 | `POST` | [`/v1/market-conversations/{conversationId}/messages`](/developer-docs/rest-api/market-creation#send-a-message) | `markets:write` | write |
 | `GET`  | [`/v1/market-conversations/{conversationId}/messages`](/developer-docs/rest-api/market-creation#read-the-transcript) | `markets:write` | read |
 
-These routes are available when market creation through the API launches. Until then each answers `503 ROUTE_DISABLED` to a key that holds `markets:write`, and `403 INSUFFICIENT_SCOPE` to a key without it. The two `POST` routes also count against the [market creation limits](/developer-docs/rest-api/rate-limits#market-creation-limits).
+Each answers `403 INSUFFICIENT_SCOPE` to a key without `markets:write`, and `503 ROUTE_DISABLED` while market creation through the API is switched off. The two `POST` routes also count against the [market creation limits](/developer-docs/rest-api/rate-limits#market-creation-limits).
 
 ## Trades
 
