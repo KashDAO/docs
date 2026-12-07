@@ -1,0 +1,312 @@
+---
+title: 'Draft a market through the API'
+description: 'Step by step: from an API key with markets:write to a market drafted by the Kash market assistant, with curl and @kashdao/sdk.'
+---
+
+This guide is for developers and agent builders who want their software to draft a Kash prediction market. You hold the same conversation a creator holds with the market assistant in the Kash app: you send the user's words, the assistant replies, asks for anything it still needs and drafts the market. By the end you will have a conversation whose draft is ready to submit.
+
+The field-by-field detail of every route is on the [Market creation](/developer-docs/rest-api/market-creation) reference page. This page is the walkthrough.
+
+<Note>
+**The API stops at the draft.** It tells you when the assistant has a draft ready, but it cannot yet submit the draft as a market request, follow it through review, or tell you when the market is live. Every market is reviewed before it goes live on Solana. See [After the draft](#after-the-draft).
+</Note>
+
+## What you need
+
+- **A Kash account** in the [Kash web app](https://app.kash.bot).
+- **An API key with the `markets:write` scope.** Create a key in the web app under **Settings → API Keys**. `markets:write` is never granted by default, and `markets:read` does not open a market conversation. Ask ZeroID to add `markets:write` to your key from the info button in the web app → **Feedback**, or in [Discord](https://discord.com/invite/n9eumqjMPb). See [Authentication](/developer-docs/rest-api/authentication#scopes).
+- **For the curl examples:** `curl`, `jq` and `uuidgen`. **For the TypeScript example:** Node 22 or later and `@kashdao/sdk` 0.5.0 or later.
+
+The examples act for the key's own user. A partner acting for one of its users adds a `Kash-Account` header to every call, reads included: see [For partners](/developer-docs/rest-api/market-creation#for-partners).
+
+## Set up
+
+```bash
+export KASH_API="https://api.kash.bot/v1"
+export KASH_API_KEY="kash_live_…"   # a key with markets:write
+```
+
+Send the key as `X-API-Key` on every request. Never log or commit it.
+
+## 1. Start a conversation
+
+`POST /v1/market-conversations` takes an empty body and returns `201` with the conversation's `id`. Send an `Idempotency-Key` so that a retry returns the same conversation instead of starting a second one.
+
+```bash
+CONVERSATION_ID=$(curl -sS -X POST "$KASH_API/market-conversations" \
+  -H "X-API-Key: $KASH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{}' | jq -r '.data.id')
+echo "$CONVERSATION_ID"
+```
+
+The response:
+
+```json
+{
+  "conversation": { "id": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83", "createdAt": "2026-11-21T09:30:00.000Z" },
+  "data":         { "id": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83", "createdAt": "2026-11-21T09:30:00.000Z" },
+  "_meta": { "requestId": "…", "timestamp": "2026-11-21T09:30:00.000Z", "idempotent": false }
+}
+```
+
+`conversation` and `data` carry the same object. Keep the `id` as the API returns it, in lower case. Nothing reaches the assistant until the first message.
+
+## 2. Send the user's message
+
+`POST /v1/market-conversations/{conversationId}/messages` queues the message and returns `202` with the message's `id`. Use a new `Idempotency-Key` for each message, and the same one when you retry that message.
+
+```bash
+MESSAGE_ID=$(curl -sS -X POST "$KASH_API/market-conversations/$CONVERSATION_ID/messages" \
+  -H "X-API-Key: $KASH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"content": "Will Calgary get more than 10 cm of snow on 1 December 2026?", "timezone": "America/Edmonton"}' \
+  | jq -r '.data.id')
+```
+
+| Field | Required | What to send |
+| ----- | -------- | ------------ |
+| `content` | yes | What the user wrote, at most 2,000 characters. |
+| `timezone` | no | The user's IANA time zone, such as `America/Edmonton`. The assistant uses it only to read relative dates such as "next Friday". Defaults to UTC. |
+| `declaredAction` | no | `"create_market"`, only when the user has explicitly asked to turn the conversation into a market. Omit it for an ordinary message. |
+
+Any other field is refused with `400 VALIDATION_FAILED`. The user may write in any language: the market's title, description, resolution criteria and outcome labels are always drafted in English.
+
+The response:
+
+```json
+{
+  "message": {
+    "id": "c3a9e1d4-2f6b-4b8e-a0d7-91e5f3c2b6a4",
+    "conversationId": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83",
+    "createdAt": "2026-11-21T09:30:05.000Z"
+  },
+  "data": { "id": "c3a9e1d4-2f6b-4b8e-a0d7-91e5f3c2b6a4", "conversationId": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83", "createdAt": "2026-11-21T09:30:05.000Z" },
+  "_meta": { "requestId": "…", "timestamp": "2026-11-21T09:30:05.000Z", "idempotent": false }
+}
+```
+
+A message that breaks Kash's market content rules is refused with `422 MARKET_CONTENT_REFUSED`, and nothing is sent. Show the user the response's `detail` and ask them to rephrase; do not retry the same text. See [Content rules](/developer-docs/rest-api/market-creation#content-rules).
+
+## 3. Wait for the reply
+
+The reply is written asynchronously. Read the conversation's state every few seconds until your message has been answered:
+
+```bash
+while :; do
+  STATE=$(curl -sS "$KASH_API/market-conversations/$CONVERSATION_ID" -H "X-API-Key: $KASH_API_KEY")
+  STATUS=$(jq -r '.data.status' <<<"$STATE")
+  LATEST_ID=$(jq -r '.data.latestMessage.id' <<<"$STATE")
+  LATEST_STATUS=$(jq -r '.data.latestMessage.status' <<<"$STATE")
+  if [ "$LATEST_ID" = "$MESSAGE_ID" ] && [ "$LATEST_STATUS" = "failed" ]; then
+    echo "Not delivered: send the message again with a new Idempotency-Key"; break
+  fi
+  if [ "$LATEST_ID" != "$MESSAGE_ID" ]; then
+    echo "A later message was sent to this conversation: read the transcript"; break
+  fi
+  [ "$STATUS" = "idle" ] && break
+  sleep 3
+done
+```
+
+The response carries the state twice, as `conversation` and as `data`:
+
+```json
+{
+  "conversation": {
+    "id": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83",
+    "createdAt": "2026-11-21T09:30:00.000Z",
+    "status": "idle",
+    "queuePosition": null,
+    "estimatedWaitSeconds": null,
+    "readyToPublish": false,
+    "marketRequestId": null,
+    "latestMessage": {
+      "id": "c3a9e1d4-2f6b-4b8e-a0d7-91e5f3c2b6a4",
+      "status": "published",
+      "createdAt": "2026-11-21T09:30:05.000Z"
+    }
+  },
+  "data": {
+    "id": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83",
+    "createdAt": "2026-11-21T09:30:00.000Z",
+    "status": "idle",
+    "queuePosition": null,
+    "estimatedWaitSeconds": null,
+    "readyToPublish": false,
+    "marketRequestId": null,
+    "latestMessage": {
+      "id": "c3a9e1d4-2f6b-4b8e-a0d7-91e5f3c2b6a4",
+      "status": "published",
+      "createdAt": "2026-11-21T09:30:05.000Z"
+    }
+  },
+  "_meta": { "requestId": "…", "timestamp": "2026-11-21T09:30:25.000Z" }
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `status` | `queued`: your message is waiting to be picked up. `working`: the reply is being written. `idle`: nothing is in flight. |
+| `queuePosition`, `estimatedWaitSeconds` | Only while `queued`: roughly how many conversations are ahead and an approximate wait. Neither is a promise. |
+| `latestMessage.status` | `pending` or `published` while it is handled; `failed` means it could not be delivered and will get no reply. A message that has been answered can still read `pending`, so wait for `status` to be `idle` rather than for `published`. |
+| `readyToPublish` | `true` when the assistant's latest reply holds a finished draft. See [step 5](#5-answer-the-assistant-until-the-draft-is-ready). |
+| `marketRequestId` | The id of the market request the conversation drafted, once one exists, otherwise `null`. |
+
+Each read counts against your key's read rate limit, so poll every few seconds rather than in a tight loop.
+
+## 4. Read the reply
+
+Read the transcript. The first time, omit `after` to read from the start. Keep `pagination.after` from every response and send it next time to read only what is new.
+
+```bash
+QUERY=(--data-urlencode "limit=50")
+[ -n "$AFTER" ] && QUERY+=(--data-urlencode "after=$AFTER")
+curl -sS -G "$KASH_API/market-conversations/$CONVERSATION_ID/messages" "${QUERY[@]}" \
+  -H "X-API-Key: $KASH_API_KEY" > page.json
+jq -r '.data[] | "\(.role): \(.content)"' page.json
+AFTER=$(jq -r '.pagination.after // empty' page.json)
+```
+
+```json
+{
+  "data": [
+    {
+      "turnNumber": 1,
+      "role": "user",
+      "content": "Will Calgary get more than 10 cm of snow on 1 December 2026?",
+      "revision": 1,
+      "createdAt": "2026-11-21T09:30:05.000Z",
+      "updatedAt": "2026-11-21T09:30:05.000Z"
+    },
+    {
+      "turnNumber": 2,
+      "role": "assistant",
+      "content": "…",
+      "revision": 1,
+      "createdAt": "2026-11-21T09:30:21.000Z",
+      "updatedAt": "2026-11-21T09:30:21.000Z"
+    }
+  ],
+  "pagination": { "after": "…", "hasMore": false, "limit": 50 },
+  "_meta": { "requestId": "…", "timestamp": "2026-11-21T09:30:30.000Z" }
+}
+```
+
+The reply to your message is the `assistant` turn after it. If it is not there yet, read again a moment later from the same `after`. The assistant can rewrite a turn after you have read it: the turn comes back with the same `turnNumber` and a higher `revision`, so keep the highest `revision` of each turn. If `hasMore` is `true`, read again with the new `after` until it is `false`.
+
+## 5. Answer the assistant until the draft is ready
+
+Show the user the assistant's reply. While the draft is incomplete, the reply asks for what is missing. Send the user's answer as the next message (step 2, with a new `Idempotency-Key`), wait (step 3) and read (step 4) again.
+
+The draft is ready when the state reads:
+
+- `status` is `idle`, and
+- `readyToPublish` is `true`.
+
+`marketRequestId` then names the market request the conversation drafted, if one exists yet. The state has no structured copy of the draft: the API exposes `readyToPublish`, `marketRequestId` and the transcript. If the user changes their mind, keep talking in the same conversation; `readyToPublish` follows the assistant's latest reply.
+
+When the user explicitly asks to turn the conversation into a market, send that message with `"declaredAction": "create_market"`, as the Kash app's **Turn this into a market** does.
+
+## The same flow in TypeScript
+
+`@kashdao/sdk` wraps these routes as `kash.marketConversations`. It sends an `Idempotency-Key` on every write, and `waitForReply` does the polling in steps 3 and 4 for you.
+
+```ts
+import { randomUUID } from 'node:crypto';
+import { KashClient } from '@kashdao/sdk';
+import { isMarketContentRefusal } from '@kashdao/sdk/market-conversations';
+
+const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
+
+const { conversation } = await kash.marketConversations.start({ idempotencyKey: randomUUID() });
+let after: string | null = null; // store it with the conversation on your side
+
+async function say(content: string): Promise<boolean> {
+  try {
+    const { message } = await kash.marketConversations.sendMessage(
+      conversation.id,
+      { content, timezone: 'America/Edmonton' },
+      { idempotencyKey: randomUUID() },
+    );
+    const reply = await kash.marketConversations.waitForReply(conversation.id, { message, after });
+    after = reply.after;
+    if (reply.outcome !== 'replied') return false; // 'failed': send again; 'superseded': read the transcript
+    for (const turn of reply.turns) if (turn.role === 'assistant') console.log(turn.content);
+
+    const state = await kash.marketConversations.get(conversation.id);
+    return state.readyToPublish;
+  } catch (err) {
+    if (isMarketContentRefusal(err)) {
+      console.log('Please rephrase:', err.message);
+      return false;
+    }
+    throw err;
+  }
+}
+
+const ready = await say('Will Calgary get more than 10 cm of snow on 1 December 2026?');
+console.log(ready ? 'The draft is ready.' : 'Answer the assistant and call say() again.');
+```
+
+`waitForReply` resolves `replied`, `failed` or `superseded`, and throws `KashTimeoutError` with code `SDK_POLL_TIMEOUT` after 180 seconds by default; the reply may still come, so keep `after` and read later. See [TypeScript SDK](/developer-docs/rest-api/sdks/typescript#market-creation-preview).
+
+## After the draft
+
+Today the API ends at a draft that is ready to submit. It does not yet:
+
+- submit the draft as a market request, or read or change a market request;
+- generate or read the cover image, or quote the market creation fee;
+- send webhooks about a conversation.
+
+So the API cannot yet tell you when a market is submitted or live. Every market is reviewed before it goes live on Solana. These steps come in later releases, and this guide will cover them when they do.
+
+## Building an agent on this
+
+- **Pass the user's own words.** Market text is drafted in English whatever language the user writes in, so you do not need to translate it.
+- **Send the user's time zone** with every message if you know it, so relative dates resolve the way the user means them.
+- **Keep one `Idempotency-Key` per message** and reuse it only to retry that message. Without one, a retry may send the message twice.
+- **Do not retry a `422 MARKET_CONTENT_REFUSED`.** The same text is refused again. Relay the `detail` to the user.
+- **Keep `after` and the conversation id** on your side, so a restart carries on where it stopped.
+- **Run one writer per conversation.** If two processes send to the same conversation, the state's `latestMessage` belongs to whichever sent last.
+
+## Errors
+
+Every error is an [RFC 7807](/developer-docs/rest-api/errors) problem body with a stable `code`. The ones you are most likely to meet:
+
+| Status | `code` | What to do |
+| ------ | ------ | ---------- |
+| 400 | [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED) | Fix the body, query or `after` value. |
+| 403 | [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE) | The key lacks `markets:write`. Ask for it to be added. |
+| 404 | [`MARKET_CONVERSATION_NOT_FOUND`](/developer-docs/api-errors/MARKET_CONVERSATION_NOT_FOUND) | The key cannot see the conversation. Conversations started in the Kash app are not available through the API. |
+| 409 | [`IDEMPOTENCY_KEY_CONFLICT`](/developer-docs/api-errors/IDEMPOTENCY_KEY_CONFLICT) | The same `Idempotency-Key` was sent with a different body. Use a new key for a new message. |
+| 409 | [`IDEMPOTENCY_REQUEST_IN_PROGRESS`](/developer-docs/api-errors/IDEMPOTENCY_REQUEST_IN_PROGRESS) | The first request with this key is still running. Retry with the same key after `Retry-After`. |
+| 422 | [`MARKET_CONTENT_REFUSED`](/developer-docs/api-errors/MARKET_CONTENT_REFUSED) | Show the user `detail` and ask them to rephrase. |
+| 429 | [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) | Wait for `Retry-After`. |
+| 429 | [`MARKET_CREATION_DAILY_LIMIT_REACHED`](/developer-docs/api-errors/MARKET_CREATION_DAILY_LIMIT_REACHED) | A daily limit is reached. `Retry-After` runs to 00:00 UTC. |
+| 503 | [`ROUTE_DISABLED`](/developer-docs/api-errors/ROUTE_DISABLED) | Market creation through the API is switched off for now. Try again later. |
+| 503 | [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE) | Retry shortly with the same `Idempotency-Key`. |
+
+The full list, including the partner cases, is in [Errors](/developer-docs/rest-api/market-creation#errors) on the reference page.
+
+## Rate limits
+
+- **Your key's request rate** applies to every call. The state and transcript reads count as reads, the two `POST` routes as writes.
+- **20 creation requests a minute per user.** Starting conversations and sending messages count together, across every key acting for that user. Past it: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
+- **Daily limits** on starting conversations and on sending messages, per user and per key, reset at 00:00 UTC: `429 MARKET_CREATION_DAILY_LIMIT_REACHED`. The limits depend on your key's tier and are not published.
+- **Daily AI drafting budget.** When it is used up, a message is still accepted with `202`, and the assistant's reply says that the budget is used up and resets at 00:00 UTC.
+
+See [Market creation limits](/developer-docs/rest-api/rate-limits#market-creation-limits).
+
+## Reference
+
+<CardGroup cols={2}>
+  <Card title="Market creation reference" icon="book" href="/developer-docs/rest-api/market-creation">
+    Every field, the transcript cursor, retries and the partner rules.
+  </Card>
+  <Card title="Interactive API reference" icon="code" href="https://api.kash.bot/v1/docs">
+    Try the routes and read the live schemas. The OpenAPI document is at `https://api.kash.bot/v1/openapi.json`.
+  </Card>
+</CardGroup>
