@@ -1,0 +1,31 @@
+---
+title: 'MARKET_REQUEST_NOT_FOUND'
+description: 'HTTP 404: Market request not found'
+---
+
+**HTTP status:** 404 · **Title:** "Market request not found"
+
+## When it fires
+
+Any `/v1/market-requests/{requestId}` route when no market request with this id is visible to this API key.
+The body is the same in every case.
+
+## Why it happens
+
+A market request is visible to the key that can see the conversation that drafted it:
+
+- a user key sees the requests drafted in conversations that user keys started for its user;
+- a partner key sees the requests drafted in conversations its organisation started for the user named in
+  `Kash-Account`, while that user's partner account is not released.
+
+Requests drafted in the Kash app, by another user or organisation, or by another kind of key are not
+available through the API. An id that does not exist answers the same way.
+
+## How to fix
+
+- Check the id: use `GET /v1/market-requests`, or `marketRequestId` from `GET /v1/market-conversations/{conversationId}`.
+- With a partner key, check that `Kash-Account` names the user whose conversation drafted the request.
+
+## Related codes
+
+- [`MARKET_CONVERSATION_NOT_FOUND`](/developer-docs/api-errors/MARKET_CONVERSATION_NOT_FOUND)

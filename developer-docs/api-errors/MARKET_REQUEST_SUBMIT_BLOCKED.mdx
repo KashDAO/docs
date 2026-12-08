@@ -1,0 +1,39 @@
+---
+title: 'MARKET_REQUEST_SUBMIT_BLOCKED'
+description: 'HTTP 422: Market request cannot be submitted yet'
+---
+
+**HTTP status:** 422 · **Title:** "Market request cannot be submitted yet"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when the request cannot be submitted as it stands. Nothing was written. The body's
+`blockers` lists every blocker at once, the same list `GET /v1/market-requests/{requestId}/quote`
+returns.
+
+## Why it happens
+
+Each blocker has a `field` (what blocks), a `code`, a `message` saying what to change and `retryable`
+(waiting alone can clear it). The fields are:
+
+- `content`: the draft itself, for example an outcome with no settlement condition (`code` names the part);
+- `cover`: the cover image is not ready yet (usually clears on its own), or could not be made;
+- `seed`: the seed is below the minimum for the market's template (`minimumAtomic` is the minimum);
+- `template`: the market's template is no longer offered;
+- `fee`: the user's USDC does not cover their share and what earlier markets still owe;
+- `sponsorship`: Kash's cover is smaller than the quote showed (`expectedSponsoredAtomic`);
+- `price`: the user's share is higher than the quote showed (`expectedYouPayAtomic`).
+
+## How to fix
+
+- Read each blocker's `message` and fix what it names. A `content` blocker is fixed by continuing the
+  conversation.
+- For `fee`, the user adds USDC to their Kash wallet.
+- For `sponsorship` or `price`, read the quote again and submit with the new figures.
+- A `retryable` blocker clears with time (a cover still being generated or released): wait a moment, quote
+  again and submit once the quote no longer lists it. This answer carries no `Retry-After`.
+
+## Related codes
+
+- [`MARKET_REQUEST_NOT_READY`](/developer-docs/api-errors/MARKET_REQUEST_NOT_READY)
+- [`MARKET_REQUEST_TEMPLATE_REFUSED`](/developer-docs/api-errors/MARKET_REQUEST_TEMPLATE_REFUSED)

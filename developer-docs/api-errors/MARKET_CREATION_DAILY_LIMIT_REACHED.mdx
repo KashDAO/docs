@@ -7,7 +7,7 @@ description: 'HTTP 429: Daily market creation limit reached'
 
 ## When it fires
 
-`POST /v1/market-conversations` or `POST /v1/market-conversations/{conversationId}/messages` when the user, or your API key across all its users, has reached today's limit on new market conversations or on market-creation messages. Nothing was written.
+`POST /v1/market-conversations`, `POST /v1/market-conversations/{conversationId}/messages` or `POST /v1/market-requests/{requestId}/submit` when the user, or your API key across all its users, has reached today's limit on new market conversations, on market-creation messages or on market request submissions. Nothing was written.
 
 Example problem body:
 

@@ -1,0 +1,27 @@
+---
+title: 'MARKET_REQUEST_NOT_WRITABLE'
+description: 'HTTP 409: Market request not writable'
+---
+
+**HTTP status:** 409 · **Title:** "Market request not writable"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` or `POST /v1/market-requests/{requestId}/withdraw` with a partner key, when the partner account
+named in `Kash-Account` stopped being active while the call was running. Nothing was written.
+
+A call made while the account is already not active is refused before it starts, with
+[`409 ACCOUNT_NOT_ACTIVE`](/developer-docs/api-errors/ACCOUNT_NOT_ACTIVE).
+
+## Why it happens
+
+A suspended partner account can still read its requests but cannot change them.
+
+## How to fix
+
+- Reactivate the partner account, then try again.
+
+## Related codes
+
+- [`ACCOUNT_NOT_ACTIVE`](/developer-docs/api-errors/ACCOUNT_NOT_ACTIVE)
+- [`MARKET_REQUEST_NOT_FOUND`](/developer-docs/api-errors/MARKET_REQUEST_NOT_FOUND)

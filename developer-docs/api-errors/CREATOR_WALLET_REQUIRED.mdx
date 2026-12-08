@@ -1,0 +1,24 @@
+---
+title: 'CREATOR_WALLET_REQUIRED'
+description: 'HTTP 409: Wallet required'
+---
+
+**HTTP status:** 409 · **Title:** "Wallet required"
+
+## When it fires
+
+`GET /v1/market-requests/{requestId}/quote` (as a `wallet` blocker) or `POST /v1/market-requests/{requestId}/submit` when the user has no
+Solana wallet yet. Nothing was written.
+
+## Why it happens
+
+A user's wallet is created when they first sign in to the Kash app. A market's revenue is paid to it, so a
+market cannot launch without it.
+
+## How to fix
+
+- The user signs in to the Kash app once, then submit again.
+
+## Related codes
+
+- [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED)

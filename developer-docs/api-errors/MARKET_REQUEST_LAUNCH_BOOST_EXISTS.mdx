@@ -1,0 +1,22 @@
+---
+title: 'MARKET_REQUEST_LAUNCH_BOOST_EXISTS'
+description: 'HTTP 409: Launch boost already chosen'
+---
+
+**HTTP status:** 409 · **Title:** "Launch boost already chosen"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when a launch boost bought in the Kash app awaits this market. Nothing was written.
+
+## Why it happens
+
+The API cannot submit a request that carries a launch boost.
+
+## How to fix
+
+- Finish the submit in the Kash app.
+
+## Related codes
+
+- [`MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE)

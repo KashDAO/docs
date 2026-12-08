@@ -1,0 +1,23 @@
+---
+title: 'MARKET_REQUEST_CHAIN_UNSUPPORTED'
+description: 'HTTP 409: Market chain not supported'
+---
+
+**HTTP status:** 409 · **Title:** "Market chain not supported"
+
+## When it fires
+
+`GET /v1/market-requests/{requestId}/quote` or `POST /v1/market-requests/{requestId}/submit` when the request is for a chain the API does not
+launch markets on. Nothing was written.
+
+## Why it happens
+
+The API launches markets on Solana. A request drafted through the API is always on Solana, so this is rare.
+
+## How to fix
+
+- Contact Kash support with the `requestId`.
+
+## Related codes
+
+- [`MARKET_REQUEST_NOT_FOUND`](/developer-docs/api-errors/MARKET_REQUEST_NOT_FOUND)

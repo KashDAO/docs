@@ -1,0 +1,23 @@
+---
+title: 'MARKET_REQUEST_LAUNCH_FIXED'
+description: 'HTTP 409: Launch already fixed'
+---
+
+**HTTP status:** 409 · **Title:** "Launch already fixed"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` with `launch` set to `kash_and_x` or `kash_only` on a request that already has its announcement.
+Nothing was written.
+
+## Why it happens
+
+A request anchored to an existing post launches with that post, so its launch cannot be chosen.
+
+## How to fix
+
+- Submit with `launch` omitted or `auto`.
+
+## Related codes
+
+- [`CREATOR_X_ACCOUNT_REQUIRED`](/developer-docs/api-errors/CREATOR_X_ACCOUNT_REQUIRED)

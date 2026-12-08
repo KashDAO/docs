@@ -1,0 +1,24 @@
+---
+title: 'MARKET_REQUEST_NOT_WITHDRAWABLE'
+description: 'HTTP 409: Market request cannot be withdrawn'
+---
+
+**HTTP status:** 409 · **Title:** "Market request cannot be withdrawn"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/withdraw` when the request's status cannot be withdrawn. Nothing was
+written. `requestStatus` is the request's status.
+
+## Why it happens
+
+Only a request that is a draft (`draft`), in review (`submitted`) or waiting for changes
+(`changes_requested`) can be withdrawn. Once it is approved it is being published.
+
+## How to fix
+
+- Read the request with `GET /v1/market-requests/{requestId}` to follow it to its end.
+
+## Related codes
+
+- [`MARKET_REQUEST_NOT_FOUND`](/developer-docs/api-errors/MARKET_REQUEST_NOT_FOUND)

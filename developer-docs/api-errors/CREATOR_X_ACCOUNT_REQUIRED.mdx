@@ -1,0 +1,24 @@
+---
+title: 'CREATOR_X_ACCOUNT_REQUIRED'
+description: 'HTTP 409: X account required'
+---
+
+**HTTP status:** 409 · **Title:** "X account required"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when the launch announces from the user's X account and none is connected and healthy: `launch`
+is `kash_and_x`, or `auto` keeps a choice to announce made earlier. Nothing was written.
+
+## Why it happens
+
+A Kash + X launch posts from the user's own X account, which they connect in the Kash app.
+
+## How to fix
+
+- The user connects X in the Kash app, then submit again.
+- Or submit with `launch: kash_only`.
+
+## Related codes
+
+- [`MARKET_REQUEST_LAUNCH_FIXED`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_FIXED)

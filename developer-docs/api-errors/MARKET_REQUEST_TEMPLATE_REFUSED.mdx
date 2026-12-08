@@ -1,0 +1,26 @@
+---
+title: 'MARKET_REQUEST_TEMPLATE_REFUSED'
+description: 'HTTP 409: Market template refused'
+---
+
+**HTTP status:** 409 · **Title:** "Market template refused"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when the market's template cannot launch the draft as it stands. Nothing was written.
+The body's `reason` says why.
+
+## Why it happens
+
+- `template_unset`: the draft has no template yet.
+- `template_unfit`: the template no longer fits the market, for example because its end date is too close
+  for the template's trading window.
+- `freeze_unsafe`: trading would close after the outcome is known.
+
+## How to fix
+
+- Continue the conversation so the assistant reframes the draft, then submit again.
+
+## Related codes
+
+- [`MARKET_REQUEST_NOT_READY`](/developer-docs/api-errors/MARKET_REQUEST_NOT_READY)

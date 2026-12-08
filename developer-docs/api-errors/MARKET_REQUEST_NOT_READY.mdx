@@ -1,0 +1,26 @@
+---
+title: 'MARKET_REQUEST_NOT_READY'
+description: 'HTTP 409: Market request not ready'
+---
+
+**HTTP status:** 409 · **Title:** "Market request not ready"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when the assistant has not marked the current draft ready to submit. Nothing was written.
+The body's `reason` says why.
+
+## Why it happens
+
+- `draft_changed_since_check`: the draft changed after the assistant checked it.
+- `not_submit_ready`: the assistant has not shown this draft as ready, or a source or problem is still open.
+- `possible_duplicate`: the draft may duplicate a live market the assistant has not considered.
+
+## How to fix
+
+- Continue the conversation (`POST /v1/market-conversations/{conversationId}/messages`) until the
+  assistant's reply is ready to publish, then submit again.
+
+## Related codes
+
+- [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED)

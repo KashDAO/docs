@@ -1,0 +1,25 @@
+---
+title: 'MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE'
+description: 'HTTP 422: Launch option not available'
+---
+
+**HTTP status:** 422 · **Title:** "Launch option not available"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when the body names a launch option the API does not offer yet: `customAnnouncementText`,
+`referencedPost`, a launch boost field (`boostOfferKey`, `boostAmountAtomic`, `expectedBoostPriceAtomic`,
+`expectedBoostBotVolumeUsdc`) or `announceOnCreation`. Nothing was written.
+
+## Why it happens
+
+The API offers the launch choice (`launch`) and nothing else from the Kash app's launch options yet. Any
+other unknown field answers `400 VALIDATION_FAILED`.
+
+## How to fix
+
+- Remove the field. For the announcement choice use `launch`: `auto`, `kash_and_x` or `kash_only`.
+
+## Related codes
+
+- [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED)

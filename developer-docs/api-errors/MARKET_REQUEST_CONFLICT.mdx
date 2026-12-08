@@ -1,0 +1,30 @@
+---
+title: 'MARKET_REQUEST_CONFLICT'
+description: 'HTTP 409: Market request changed'
+---
+
+**HTTP status:** 409 · **Title:** "Market request changed"
+
+## When it fires
+
+`POST /v1/market-requests/{requestId}/submit` when the request is not, or is no longer, in a state this submit can
+take. Nothing was written. The body's `reason` says why.
+
+## Why it happens
+
+- `status_changed`: the request is not a draft or waiting for changes (for example it is already submitted, in
+  review, live or withdrawn). A second submit of a request that is already submitted answers this, never the daily
+  limit.
+- `draft_changed`: the draft was edited (its version, seed, chain or content) after the quote you submitted against.
+- `template_changed`: the request's market template changed after it was judged.
+- `changed_while_submitting`: another change landed while this submit was running.
+- `sponsorship_locked`: Kash's cover for the request is already being paid, so it cannot change.
+
+## How to fix
+
+- Read the request again with `GET /v1/market-requests/{requestId}`.
+- If it can still be submitted (`draft` or `changes_requested`), read the quote and submit again.
+
+## Related codes
+
+- [`MARKET_REQUEST_NOT_READY`](/developer-docs/api-errors/MARKET_REQUEST_NOT_READY)
