@@ -14,6 +14,7 @@ List endpoints return one page at a time with an opaque cursor. There is no offs
 | `GET /v1/trades` | newest first | 20 | 100 |
 | `GET /v1/webhooks/events` | newest first | 25 | 100 |
 | `GET /v1/market-conversations` | newest first | 20 | 100 |
+| `GET /v1/market-requests` | newest first | 20 | 100 |
 
 A `limit` outside the allowed range is refused with `400 VALIDATION_FAILED`; it is not clamped.
 

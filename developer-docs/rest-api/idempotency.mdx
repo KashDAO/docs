@@ -20,7 +20,7 @@ Idempotency-Key: c2b9a1f8-7e6d-4b3a-9c1e-5f0d8a3b7c2e
 
 Generate one key per logical operation, for example a random UUID. Keys are at most 255 characters from `A-Z a-z 0-9 _ - : .` (`400 IDEMPOTENCY_KEY_TOO_LONG` or `400 IDEMPOTENCY_KEY_FORMAT_INVALID` otherwise).
 
-Honoured on: `POST /v1/trades`, `POST /v1/trades/{id}/confirm`, `POST /v1/redemptions`, `POST /v1/markets/{id}/disputes`, `POST /v1/webhooks/events/{eventId}/redeliver`, and the two market conversation writes, `POST /v1/market-conversations` and `POST /v1/market-conversations/{conversationId}/messages` (see [below](#market-conversation-writes)). Keys are scoped per user and per route.
+Honoured on: `POST /v1/trades`, `POST /v1/trades/{id}/confirm`, `POST /v1/redemptions`, `POST /v1/markets/{id}/disputes`, `POST /v1/webhooks/events/{eventId}/redeliver`, the two market conversation writes, `POST /v1/market-conversations` and `POST /v1/market-conversations/{conversationId}/messages` (see [below](#market-conversation-writes)), and the market request writes, `POST /v1/market-requests/{requestId}/submit` and `POST /v1/market-requests/{requestId}/withdraw` (see [Retries and idempotency](/developer-docs/rest-api/create-a-market#retries-and-idempotency)). Keys are scoped per user and per route.
 
 Behaviour:
 

@@ -80,7 +80,7 @@ Two scopes are opt-in. Ask ZeroID to add them when the key is issued if you need
 | Scope | What it allows |
 | ----- | -------------- |
 | `auth:manage` | `GET /v1/account/usage` |
-| `markets:write` | Every `/v1/market-conversations` route, reads included, for the account in `Kash-Account`. Preview: see [Market creation](/developer-docs/rest-api/market-creation). |
+| `markets:write` | Every `/v1/market-conversations` and `/v1/market-requests` route, reads included, for the account in `Kash-Account`. Preview: see [Market creation](/developer-docs/rest-api/market-creation). |
 
 A call without the route's scope is refused with `403 INSUFFICIENT_SCOPE`.
 
