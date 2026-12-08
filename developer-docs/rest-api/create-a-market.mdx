@@ -15,7 +15,7 @@ The field-by-field detail of the conversation routes is on the [Market creation]
 
 - **A Kash account** in the [Kash web app](https://app.kash.bot). The user must have signed in to the Kash app once, which creates their Solana wallet.
 - **An API key with the `markets:write` scope.** Create a key in the web app under **Settings → API Keys**. `markets:write` is never granted by default, and `markets:read` does not open a market conversation. Ask ZeroID to add `markets:write` to your key from the info button in the web app → **Feedback**, or in [Discord](https://discord.com/invite/n9eumqjMPb). See [Authentication](/developer-docs/rest-api/authentication#scopes).
-- **For the curl examples:** `curl`, `jq` and `uuidgen`. **For the TypeScript examples:** Node 22 or later and `@kashdao/sdk` 0.6.0 or later (`kash.marketConversations` arrived in 0.5.0, `kash.marketRequests` in 0.6.0). **For the CLI examples:** the [`kash` CLI](/developer-docs/cli/overview).
+- **For the curl examples:** `curl`, `jq` and `uuidgen`. **For the TypeScript examples:** Node 22 or later and `@kashdao/sdk` 0.6.0 or later (`kash.marketConversations` arrived in 0.5.0, `kash.marketRequests` in 0.6.0). **For the CLI examples:** the [`kash` CLI](/developer-docs/cli/overview), `@kashdao/cli` 0.4.0 or later (the [`conversations`](/developer-docs/cli/conversations) and [`requests`](/developer-docs/cli/requests) commands arrived in 0.4.0).
 
 The examples act for the key's own user. A partner acting for one of its users adds a `Kash-Account` header to every call, reads included: see [For partners](#for-partners).
 
@@ -324,7 +324,9 @@ The response carries the quote twice, as `quote` and as `data`. Amounts are atom
 | `blockers` | Everything that stops the submit, each with `field`, `code`, `message` (words you can show the user), `suggestion`, `retryable` and, for a seed below the minimum, `minimumAtomic`. |
 | `submittable` | `true` when nothing blocks the submit. |
 
-`blockers[].field` is one of `cover`, `seed`, `fee`, `content`, `sponsorship`, `price`, `readiness` or `template`. A blocker with `retryable: true` (a cover image still being made, for example) clears by waiting; quote again a little later. A `fee` blocker means the balance does not cover the payment: the user needs to add USDC. A `readiness` or `template` blocker means the assistant must look at the draft again: continue the conversation (step 2).
+When the request's status does not allow a submit (it is already submitted, live or withdrawn, for example), `sponsorship`, `affordability` and `launch` are `null`, `submittable` is `false`, and the only blocker has `field` `status`. Check `submittable` before you read the price.
+
+`blockers[].field` is one of `content`, `cover`, `seed`, `fee`, `sponsorship`, `price`, `template`, `readiness`, `wallet`, `launch` or `status`; Kash may add more. A blocker with `retryable: true` (a cover image still being made, for example) clears by waiting; quote again a little later. A `fee` blocker means the balance does not cover the payment: the user needs to add USDC. A `readiness` or `template` blocker means the assistant must look at the draft again: continue the conversation (step 2). A `wallet` blocker means the user has no Solana wallet yet: they sign in to the Kash app once. A `launch` blocker means the launch cannot go ahead as chosen: see [Choose how the market launches](#choose-how-the-market-launches). A `status` blocker means only a `draft` or a `changes_requested` request can be submitted.
 
 To find a request from its conversation later, `GET /v1/market-requests?conversationId=<conversationId>` lists the requests that conversation drafted.
 
@@ -340,17 +342,21 @@ Send back the two figures the user saw, `sponsorship.sponsoredAtomic` as `expect
 
 <CodeGroup>
 ```bash curl
-BODY=$(jq -c '{
-  expectedSponsoredAtomic: .data.sponsorship.sponsoredAtomic,
-  expectedYouPayAtomic: .data.sponsorship.youPayAtomic,
-  launch: "auto"
-}' quote.json)
+if jq -e '.data.submittable' quote.json > /dev/null; then
+  BODY=$(jq -c '{
+    expectedSponsoredAtomic: .data.sponsorship.sponsoredAtomic,
+    expectedYouPayAtomic: .data.sponsorship.youPayAtomic,
+    launch: "auto"
+  }' quote.json)
 
-curl -sS -X POST "$KASH_API/market-requests/$REQUEST_ID/submit" \
-  -H "X-API-Key: $KASH_API_KEY" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
-  -d "$BODY" | jq '.data'
+  curl -sS -X POST "$KASH_API/market-requests/$REQUEST_ID/submit" \
+    -H "X-API-Key: $KASH_API_KEY" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(uuidgen)" \
+    -d "$BODY" | jq '.data'
+else
+  jq -r '.data.blockers[] | "\(.field): \(.message)"' quote.json
+fi
 ```
 
 ```ts TypeScript
@@ -423,8 +429,8 @@ A market goes live on Kash either way. The `launch` field decides whether it is 
 
 | `launch` | What happens |
 | -------- | ------------ |
-| `auto` (default) | If the request already holds a launch choice (made in the Kash app, or by an earlier submit), it is kept. Otherwise the market is announced from the user's own X account when they have one connected in the Kash app, and launches on Kash only when they do not. |
-| `kash_and_x` | Announce from the user's X account. Refused with `409 CREATOR_X_ACCOUNT_REQUIRED` when they have no X account connected and healthy in the Kash app; the user connects one there, or you submit with `auto`. |
+| `auto` (default) | If the request already holds a launch choice (made in the Kash app, or by an earlier submit), it is kept. Otherwise the market is announced from the user's own X account when they have one connected in the Kash app, and launches on Kash only when they do not. A kept Kash + X choice that announces from the user's own X account is refused with `409 CREATOR_X_ACCOUNT_REQUIRED` when that account is no longer connected and healthy; submit with `kash_only` instead, or ask the user to connect X again. |
+| `kash_and_x` | Announce from the user's X account. Refused with `409 CREATOR_X_ACCOUNT_REQUIRED` when they have no X account connected and healthy in the Kash app; the user connects one there, or you submit with `kash_only`. |
 | `kash_only` | Nothing is posted from the user's X account. |
 
 The quote's `launch` and the submit's `launch` say what happens, without naming the account:
@@ -481,6 +487,12 @@ The response carries the request twice, as `marketRequest` and as `data`:
     "version": 3,
     "conversationId": "5b0f6a52-8c1e-4d3a-9f27-6e4b1c0d9a83",
     "title": "Will Calgary get more than 10 cm of snow on 1 December 2026?",
+    "seedAtomic": "20000000",
+    "fee": { "payer": "user", "sponsoredAtomic": "0", "youPayAtomic": "20000000", "sponsorshipStatus": null },
+    "parkReason": null,
+    "market": { "id": "d4a7f0c2-6b1e-4e93-8a5d-0f2c9b7e1a36", "verified": true },
+    "createdAt": "2026-11-21T09:30:21.000Z",
+    "updatedAt": "2026-11-21T10:05:12.000Z",
     "description": "…",
     "resolutionCriteria": "…",
     "endDate": "2026-12-02T06:59:59.000Z",
@@ -490,16 +502,9 @@ The response carries the request twice, as `marketRequest` and as `data`:
       { "label": "No", "description": null }
     ],
     "sources": [{ "name": "…", "url": "https://…" }],
-    "seedAtomic": "20000000",
-    "fee": { "payer": "user", "sponsoredAtomic": "0", "youPayAtomic": "20000000", "sponsorshipStatus": null },
-    "parkReason": null,
-    "market": { "id": "d4a7f0c2-6b1e-4e93-8a5d-0f2c9b7e1a36", "verified": true },
     "failure": null,
-    "review": null,
-    "cover": { "ready": true, "url": "https://…" },
-    "submittedAt": "2026-11-21T09:32:40.000Z",
-    "createdAt": "2026-11-21T09:30:21.000Z",
-    "updatedAt": "2026-11-21T10:05:12.000Z"
+    "review": { "generation": 1, "outcome": "approved", "reasons": [], "amendments": [] },
+    "cover": { "ready": true, "url": "https://…" }
   },
   "_meta": { "requestId": "…", "timestamp": "2026-11-21T10:05:30.000Z" }
 }
@@ -519,7 +524,7 @@ The response carries the request twice, as `marketRequest` and as `data`:
 
 Kash may add statuses later. Treat a status you do not know as in progress and keep reading; the SDK and the CLI pass an unknown status through as its string.
 
-`parkReason` is set while publishing waits on funds: `insufficient_funds` or `funding_halted`. `fee.sponsorshipStatus` follows Kash's cover: `promised` when the request is submitted, then `consumed` or `released`.
+`parkReason` is set while publishing waits on funds: `insufficient_funds` or `funding_halted`. `fee.sponsorshipStatus` follows Kash's cover: `promised` when the request is submitted, then `consumed` or `released`. `review` is the latest review decision on the current submit (`generation`), so a live request carries the review that approved it; it is `null` until review decides.
 
 ## 9. Revise after review
 
@@ -533,7 +538,7 @@ At `live`, `market.id` is the new market's id and the market can be traded. When
 
 ## Withdraw a request
 
-`POST /v1/market-requests/{requestId}/withdraw` takes an empty body and answers `200` with `{ "id": "…", "status": "withdrawn" }`. It works while the request is `draft`, `submitted` or `changes_requested`; at any other status it is refused with `409 MARKET_REQUEST_NOT_WITHDRAWABLE`, whose body's `status` is the request's status. Kash's cover held for the request is given back. A withdrawn request is final.
+`POST /v1/market-requests/{requestId}/withdraw` takes an empty body and answers `200` with `{ "id": "…", "status": "withdrawn" }`. It works while the request is `draft`, `submitted` or `changes_requested`; at any other status it is refused with `409 MARKET_REQUEST_NOT_WITHDRAWABLE`, whose body's `requestStatus` is the request's status (the body's `status` is the HTTP status, 409). Kash's cover held for the request is given back. A withdrawn request is final.
 
 <CodeGroup>
 ```bash curl
@@ -580,7 +585,7 @@ Send an `Idempotency-Key` with every submit and withdraw, one per attempt you me
 - **A retry with the same key and body** returns the stored `200` instead of submitting again, with the header `Idempotent-Replay: true`. It does not count against the daily submission limit again.
 - **A new key on a request that is already submitted** is refused with `409 MARKET_REQUEST_CONFLICT`. A request is never submitted twice.
 - **The same key with a different body** is refused with `409 IDEMPOTENCY_KEY_CONFLICT`.
-- **A `503 DEPENDENCY_UNAVAILABLE`** means nothing was written: a balance or account read failed, or the database was busy. Retry shortly with the same key.
+- **A `503 DEPENDENCY_UNAVAILABLE`** usually means nothing was written: a balance or account read failed, or the database was busy. When its `detail` says the database did not confirm whether the submit or withdraw completed, it may still take effect. In both cases retry shortly with the same key: if the first call went through, you get its answer; if not, it runs once.
 
 The SDK keys `submit` and `withdraw` itself, so its own retries never submit twice. Pass your own `idempotencyKey` to cover a retry from another process or after a restart. The CLI takes `--idempotency-key <key>` or `--auto-idempotency-key`.
 
@@ -596,7 +601,7 @@ curl -sS "$KASH_API/market-requests/$REQUEST_ID/quote" \
 
 - The user owns the market and pays for it, exactly as when they create it with their own key. The rules are the same for a partner key and the user's own key, including the launch choice, which follows the user's own X account.
 - A partner key sees only the requests its organisation's conversations drafted for that account.
-- A suspended account can still read its requests, but cannot submit or withdraw (`409 MARKET_REQUEST_NOT_WRITABLE`).
+- A suspended account can still read its requests, but cannot submit or withdraw: `409 ACCOUNT_NOT_ACTIVE`, or `409 MARKET_REQUEST_NOT_WRITABLE` when the account is suspended while the call is running.
 - A user's daily submission limit is shared between their own key and the partner acting for them.
 
 ## Building an agent on this
@@ -629,14 +634,15 @@ Every error is an [RFC 7807](/developer-docs/rest-api/errors) problem body with 
 | 409 | [`MARKET_REQUEST_CONFLICT`](/developer-docs/api-errors/MARKET_REQUEST_CONFLICT) | The request changed while it was being submitted, or is already submitted. Read it again, quote again and retry if it can still be submitted. |
 | 409 | [`MARKET_REQUEST_NOT_READY`](/developer-docs/api-errors/MARKET_REQUEST_NOT_READY) | The draft changed since the assistant checked it, or may duplicate a live market. Continue the conversation until `readyToPublish` is `true`, then submit again. |
 | 409 | [`MARKET_REQUEST_TEMPLATE_REFUSED`](/developer-docs/api-errors/MARKET_REQUEST_TEMPLATE_REFUSED) | The draft cannot launch in its current form, for example for its end date. Continue the conversation so the assistant reframes it. |
-| 409 | [`MARKET_REQUEST_NOT_WRITABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WRITABLE) | The partner account in `Kash-Account` is not active. Its requests can be read but not changed. |
-| 409 | [`MARKET_REQUEST_NOT_WITHDRAWABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WITHDRAWABLE) | Only a `draft`, `submitted` or `changes_requested` request can be withdrawn. The body's `status` is the request's status. |
+| 409 | [`ACCOUNT_NOT_ACTIVE`](/developer-docs/api-errors/ACCOUNT_NOT_ACTIVE) | The partner account in `Kash-Account` is not `active`. A suspended account's requests can be read but not submitted or withdrawn; an account that is still being set up, or whose setup failed, cannot use these routes at all. |
+| 409 | [`MARKET_REQUEST_NOT_WRITABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WRITABLE) | The partner account in `Kash-Account` stopped being active while the submit or withdraw was running. Its requests can be read but not changed. |
+| 409 | [`MARKET_REQUEST_NOT_WITHDRAWABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WITHDRAWABLE) | Only a `draft`, `submitted` or `changes_requested` request can be withdrawn. The body's `requestStatus` is the request's status. |
 | 409 | [`MARKET_REQUEST_LAUNCH_FIXED`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_FIXED) | The request already has its announcement post. Submit with `launch` omitted or `auto`. |
 | 409 | [`MARKET_REQUEST_LAUNCH_BOOST_EXISTS`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_BOOST_EXISTS) | A launch boost bought in the Kash app awaits this market. Finish the submit in the Kash app. |
 | 409 | [`MARKET_REQUEST_ANNOUNCEMENT_REVIEW_REQUIRED`](/developer-docs/api-errors/MARKET_REQUEST_ANNOUNCEMENT_REVIEW_REQUIRED) | The request carries custom announcement text, set in the Kash app, that has not passed review for this launch. A review has been requested; submit again once it is approved. |
 | 409 | [`MARKET_REQUEST_CHAIN_UNSUPPORTED`](/developer-docs/api-errors/MARKET_REQUEST_CHAIN_UNSUPPORTED) | The request is for a chain the API does not launch markets on. The user can finish it in the Kash app. |
 | 409 | [`CREATOR_WALLET_REQUIRED`](/developer-docs/api-errors/CREATOR_WALLET_REQUIRED) | The user has no Solana wallet yet. It is created when they first sign in to the Kash app. |
-| 409 | [`CREATOR_X_ACCOUNT_REQUIRED`](/developer-docs/api-errors/CREATOR_X_ACCOUNT_REQUIRED) | `launch: kash_and_x` needs the user's X account connected and healthy in the Kash app. Ask them to connect it, or submit with `auto`. |
+| 409 | [`CREATOR_X_ACCOUNT_REQUIRED`](/developer-docs/api-errors/CREATOR_X_ACCOUNT_REQUIRED) | The launch announces from the user's X account (`launch: kash_and_x`, or `auto` keeping an earlier Kash + X choice), and none is connected and healthy in the Kash app. Ask them to connect X, or submit with `launch: kash_only`. |
 | 422 | [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED) | Something must change first. The body's `blockers` is the same list a quote returns; fix each one, or wait and quote again when it is `retryable`. |
 | 422 | [`MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE) | The body names a launch option the API does not offer yet. Remove it; use `launch` for the launch choice. |
 
@@ -651,7 +657,7 @@ Every error is an [RFC 7807](/developer-docs/rest-api/errors) problem body with 
 | 429 | [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) | Wait for `Retry-After`. |
 | 429 | [`MARKET_CREATION_DAILY_LIMIT_REACHED`](/developer-docs/api-errors/MARKET_CREATION_DAILY_LIMIT_REACHED) | A daily limit is reached. `Retry-After` runs to 00:00 UTC. |
 | 503 | [`ROUTE_DISABLED`](/developer-docs/api-errors/ROUTE_DISABLED) | Market creation through the API is switched off for now. Try again later. |
-| 503 | [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE) | Nothing was written. Retry shortly with the same `Idempotency-Key`. |
+| 503 | [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE) | Usually nothing was written; when `detail` says the write was not confirmed, it may still take effect. Retry shortly with the same `Idempotency-Key`. |
 
 The full list for the conversation routes, including the partner cases, is in [Errors](/developer-docs/rest-api/market-creation#errors) on the reference page.
 
@@ -659,10 +665,9 @@ The full list for the conversation routes, including the partner cases, is in [E
 
 - **Your key's request rate** applies to every call. The `GET` routes count as reads, the `POST` routes as writes.
 - **20 drafting requests a minute per user.** Starting conversations and sending messages count together, across every key acting for that user. Past it: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
-- **5 submits or withdrawals a minute per user**, counted together across every key acting for that user, the partner's included. A retry with the same `Idempotency-Key` counts too. Past it: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
+- **5 submits or withdrawals a minute per user**, counted together across every key acting for that user, the partner's included. A retry with the same `Idempotency-Key` counts too. A partner key is also limited to 20 submits a minute across its whole organisation. Past either: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
 - **20 quotes a minute per user**, across every key acting for that user. A partner key is also limited to 120 quotes a minute across its whole organisation. Past either: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
 - **Daily submission limits**, per user and per key, counted from 00:00 UTC: `429 MARKET_CREATION_DAILY_LIMIT_REACHED` with `Retry-After` to 00:00 UTC. A retry with the same `Idempotency-Key` is never counted again. They depend on your key's tier and are not published.
-
 - **Daily limits on drafting**, on starting conversations and on sending messages, per user and per key, reset at 00:00 UTC: `429 MARKET_CREATION_DAILY_LIMIT_REACHED`. They depend on your key's tier and are not published.
 - **Daily AI drafting budget.** When it is used up, a message is still accepted with `202`, and the assistant's reply says that the budget is used up and resets at 00:00 UTC.
 
