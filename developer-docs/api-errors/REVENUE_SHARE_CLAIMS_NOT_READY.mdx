@@ -1,0 +1,27 @@
+---
+title: 'REVENUE_SHARE_CLAIMS_NOT_READY'
+description: 'HTTP 503: Revenue-share claims not ready'
+---
+
+**HTTP status:** 503 · **Title:** "Revenue-share claims not ready"
+
+## When it fires
+
+`POST /v1/revenue-share/claims` was called before the payout system was ready to take claims.
+
+## Why it happens
+
+A claim is checked against a payout ceiling, which the payout service measures. Until that measurement exists, no claim can be judged, so none is taken. The condition is system-wide and temporary. Nothing was recorded.
+
+## How to fix
+
+- Wait for the time in the `Retry-After` header (60 seconds), then send the claim again with the same `Idempotency-Key`. A refusal is not stored, so the same key is taken once claims are ready.
+
+## Response headers
+
+- `Retry-After: 60`
+
+## Related codes
+
+- [`REVENUE_SHARE_CLAIMS_PAUSED`](/developer-docs/api-errors/REVENUE_SHARE_CLAIMS_PAUSED): claims are paused rather than not yet ready
+- [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE): the database could not take the claim for now

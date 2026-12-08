@@ -5,7 +5,7 @@ description: 'Manage webhook delivery, signing secrets, and signature verificati
 
 Manage webhook delivery, signing secrets, and signature verification.
 
-> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash webhooks <subcommand> --help` — this page is the structured reference.
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash webhooks <subcommand> --help`. This page is the structured reference.
 
 ## Usage
 
@@ -45,7 +45,7 @@ Re-queue a webhook event for delivery.
 
 **Arguments**
 
-- `eventId` — webhook event UUID
+- `eventId`: webhook event UUID
 
 ### `kash webhooks verify`
 
@@ -68,7 +68,7 @@ Re-sign a captured webhook payload and POST it to a target URL.
 
 **Arguments**
 
-- `body` (optional) — path to a JSON body file (omit or pass "-" for stdin)
+- `body` (optional): path to a JSON body file (omit or pass "-" for stdin)
 
 **Options**
 

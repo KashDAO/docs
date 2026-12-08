@@ -1,6 +1,6 @@
 ---
 title: 'API_VERSION_UNSUPPORTED'
-description: 'HTTP 410 — API version unsupported'
+description: 'HTTP 410: API version unsupported'
 ---
 
 **HTTP status:** 410 · **Title:** "API version unsupported"
@@ -9,10 +9,11 @@ description: 'HTTP 410 — API version unsupported'
 
 Your request sent an `X-Kash-Api-Version` header whose value is not a supported API version. The API currently supports:
 
-| Version      | Notes                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------- |
-| `2026-08-19` | The default, used when no header is sent. Carries chain-neutral market fields (`chainRef`, `tradeable`, `notTradeableReason`) and describes Solana markets |
-| `2026-04-29` | Legacy contract, served only when pinned. Cannot describe Solana markets                       |
+| Version      | Notes                                                                                                                                                                                                                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `2026-08-19` | The default, used when no header is sent. Carries chain-neutral market fields (`chainRef`, `tradeable`, `notTradeableReason`) and describes Solana markets                                                                                                                          |
+| `2026-04-29` | Legacy contract, served only when pinned. Cannot describe Solana markets                                                                                                                                                                                                            |
+| `2026-12-07` | Served only when pinned. Everything in `2026-08-19`, plus the exact-share sell preview on Solana devnet: where it is enabled, a sell made with a user test key may name the shares to sell and a lowest price (`exactShareSell`), and a trade sold that way reports `tokensSoldWad` |
 
 Anything else (a typo, a future date, or a version past its sunset) returns this error.
 
@@ -41,7 +42,7 @@ The problem body carries three extra top-level members: `requested` (what you se
   "instance": "/v1/markets",
   "requestId": "01HQGY8K2N3X4Z5C6D7E8F9G0H",
   "requested": "2099-01-01",
-  "supported": ["2026-08-19", "2026-04-29"],
+  "supported": ["2026-08-19", "2026-04-29", "2026-12-07"],
   "current": "2026-08-19"
 }
 ```
@@ -54,7 +55,7 @@ When a version is scheduled for retirement, responses to requests pinned to it c
 
 ## Best practice
 
-Pin when you want your integration to stay on one contract. Pinning `2026-04-29` hides Solana markets, so pin `2026-08-19` if you pin at all. Within a version, the API changes only in additive, non-breaking ways.
+Pin when you want your integration to stay on one contract. Pinning `2026-04-29` hides Solana markets, so pin `2026-08-19` if you pin at all, or `2026-12-07` if you use the exact-share sell preview. Within a version, the API changes only in additive, non-breaking ways.
 
 ## Related codes
 

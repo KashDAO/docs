@@ -1,6 +1,6 @@
 ---
 title: 'DEPENDENCY_UNAVAILABLE'
-description: 'HTTP 503 — Service unavailable'
+description: 'HTTP 503: Service unavailable'
 ---
 
 **HTTP status:** 503 · **Title:** "Service unavailable" · **Retry-After:** computed per response
@@ -15,6 +15,13 @@ It is distinct from [`INTERNAL_ERROR`](/developer-docs/api-errors/INTERNAL_ERROR
 
 - A transient infrastructure blip (most common; clears in seconds).
 - A sustained outage of a dependency that ZeroID is already working on.
+
+## On a write, the outcome may be unknown
+
+If the database stops answering partway through a write, the write may still complete after this response is sent. When the endpoint cannot tell, the `detail` says so and says what to do.
+
+- If the request carried an `Idempotency-Key`, retry with the same key. The market conversation endpoints store the key with the write, so a retry returns the original message or conversation if the write completed, and runs it once if it did not.
+- If the request carried no `Idempotency-Key`, a retry may repeat the action, so the `detail` does not advise one. Check first whether the write happened (for a message, read the conversation's messages; for a new conversation, list your conversations), and send an `Idempotency-Key` with every write from then on.
 
 ## How to fix
 

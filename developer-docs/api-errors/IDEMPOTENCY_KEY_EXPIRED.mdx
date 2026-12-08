@@ -1,6 +1,6 @@
 ---
 title: 'IDEMPOTENCY_KEY_EXPIRED'
-description: 'HTTP 410 — Idempotency key expired'
+description: 'HTTP 410: Idempotency key expired'
 ---
 
 **HTTP status:** 410 · **Title:** "Idempotency key expired"
@@ -9,7 +9,7 @@ description: 'HTTP 410 — Idempotency key expired'
 
 This code is reserved in the catalogue, and the API does **not** currently return it. Handle it like any other unrecognised `410` so your client keeps working if it is ever introduced.
 
-An `Idempotency-Key` is remembered for **24 hours**. After that, a request that reuses the key is treated as a **new request** and executed. It is not refused and it is not replayed.
+An `Idempotency-Key` is remembered for a **24-hour** window. After that, a request that reuses the key is treated as a **new request** and executed. It is not refused and it is not replayed.
 
 ## Why this matters
 

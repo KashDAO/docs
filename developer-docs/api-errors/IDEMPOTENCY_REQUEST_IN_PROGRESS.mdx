@@ -1,6 +1,6 @@
 ---
 title: 'IDEMPOTENCY_REQUEST_IN_PROGRESS'
-description: 'HTTP 409 — Idempotency request in progress'
+description: 'HTTP 409: Idempotency request in progress'
 ---
 
 **HTTP status:** 409 · **Title:** "Idempotency request in progress"
@@ -15,12 +15,12 @@ This is the concurrent sibling of [`IDEMPOTENCY_KEY_CONFLICT`](/developer-docs/a
 
 - Most common: an HTTP client that retries on its **own** timeout while the original request is still running on the server. The server is usually slower than the client's patience, not stuck.
 - A worker pool that sends the same logical operation from two workers sharing one key.
-- A previous attempt that died mid-flight. The claim it left behind is held for about 60 seconds and then released automatically. There is no manual cleanup and no 24-hour lock-out.
+- A previous attempt that died mid-flight. The claim it left behind is held for about 60 seconds and then released automatically. There is no manual cleanup and no 24-hour lock-out. A request that is still running keeps renewing its claim, for up to 5 minutes, so a slow request is never run twice by its own retry.
 
 ## How to fix
 
 - **Retry with the same key.** Once the first attempt finishes you receive its response verbatim, with the `Idempotent-Replay: true` header. That is the point of the key. Don't generate a fresh one, which would execute the operation a second time.
-- Back off before retrying (a second or two is usually enough) rather than retrying in a tight loop.
+- Wait for the `Retry-After` header before retrying. On the market conversation and market request writes it is always 1 second. On every other endpoint it is the time left on the first attempt's claim on the key, at most 5 seconds, and it is absent only when the claim could not be read; then back off a second or two. Either way you poll until the original response is replayed. Never retry in a tight loop.
 - Raise your client's request timeout above the endpoint's normal latency so the retry is not racing a request that was always going to succeed.
 - If you genuinely want two independent operations, give them two different keys.
 

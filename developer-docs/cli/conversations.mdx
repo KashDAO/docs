@@ -5,7 +5,9 @@ description: 'Draft a market in a conversation with Kash (preview; markets:write
 
 Draft a market in a conversation with Kash (preview; markets:write scope).
 
-> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash conversations <subcommand> --help` — this page is the structured reference.
+Requires `@kashdao/cli` 0.4.0 or later. For a walkthrough from the first message to a live market, see [Create a market through the API](/developer-docs/rest-api/create-a-market).
+
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash conversations <subcommand> --help`. This page is the structured reference.
 
 ## Usage
 
@@ -32,8 +34,8 @@ Send a message to a conversation; `--wait` prints the reply.
 
 **Arguments**
 
-- `conversationId` — conversation UUID
-- `message` — what you want to say, up to 2,000 characters (quote it)
+- `conversationId`: conversation UUID
+- `message`: what you want to say, up to 2,000 characters (quote it)
 
 **Options**
 
@@ -53,7 +55,7 @@ Show a conversation: reply status, latest message, drafted market request.
 
 **Arguments**
 
-- `conversationId` — conversation UUID
+- `conversationId`: conversation UUID
 
 ### `kash conversations messages`
 
@@ -61,7 +63,7 @@ Read a conversation transcript; `--after` reads only what is new.
 
 **Arguments**
 
-- `conversationId` — conversation UUID
+- `conversationId`: conversation UUID
 
 **Options**
 

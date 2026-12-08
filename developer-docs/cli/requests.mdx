@@ -5,7 +5,9 @@ description: 'Quote, submit and follow market requests (preview; markets:write s
 
 Quote, submit and follow market requests (preview; markets:write scope).
 
-> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash requests <subcommand> --help` — this page is the structured reference.
+Requires `@kashdao/cli` 0.4.0 or later. For a walkthrough from the first message to a live market, see [Create a market through the API](/developer-docs/rest-api/create-a-market).
+
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash requests <subcommand> --help`. This page is the structured reference.
 
 ## Usage
 
@@ -35,7 +37,7 @@ Show a market request: status, fee, review feedback and market.
 
 **Arguments**
 
-- `requestId` — market request UUID
+- `requestId`: market request UUID
 
 ### `kash requests quote`
 
@@ -43,7 +45,7 @@ Show what submitting a market request costs now, and what blocks it.
 
 **Arguments**
 
-- `requestId` — market request UUID
+- `requestId`: market request UUID
 
 ### `kash requests submit`
 
@@ -51,7 +53,7 @@ Quote a market request, confirm the price, and submit it for review.
 
 **Arguments**
 
-- `requestId` — market request UUID
+- `requestId`: market request UUID
 
 **Options**
 
@@ -68,7 +70,7 @@ Withdraw a market request that is not yet approved.
 
 **Arguments**
 
-- `requestId` — market request UUID
+- `requestId`: market request UUID
 
 **Options**
 
@@ -83,7 +85,7 @@ Wait until a market request reaches a status (default: live or one that needs yo
 
 **Arguments**
 
-- `requestId` — market request UUID
+- `requestId`: market request UUID
 
 **Options**
 

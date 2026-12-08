@@ -1,0 +1,27 @@
+---
+title: 'WITHDRAWAL_NETWORK_DISABLED'
+description: 'HTTP 422: Withdrawal network disabled'
+---
+
+**HTTP status:** 422 · **Title:** "Withdrawal network disabled"
+
+## When it fires
+
+`POST /v1/partner/accounts/{accountId}/withdrawals` or `GET /v1/partner/accounts/{accountId}/withdrawals/quote` was called for an account whose destination network Kash is not withdrawing to right now.
+
+It also fires when you create an account (`POST /v1/partner/accounts`) or change its destination (`PATCH /v1/partner/accounts/{accountId}`) on `base`, `ethereum`, `arbitrum`, `optimism` or `polygon` while withdrawals to that network are not open. Nothing is created or changed. `solana` and `arc` can always be registered.
+
+## Why it happens
+
+Withdrawals to this network are paused, so nothing was sent. Nothing was recorded and the balance is unchanged.
+
+## How to fix
+
+- Retry later. The same request is refused until the network is enabled again.
+- To create the account now, register a destination on `solana` or `arc`.
+- To withdraw now, register a destination on a network that is open (`PATCH /v1/partner/accounts/{accountId}`). Withdrawals are then held for 24 hours.
+
+## Related codes
+
+- [`DESTINATION_NOT_SUPPORTED`](/developer-docs/api-errors/DESTINATION_NOT_SUPPORTED): a network Kash does not withdraw to at all
+- [`WITHDRAWALS_HELD`](/developer-docs/api-errors/WITHDRAWALS_HELD): the pause that follows a destination change

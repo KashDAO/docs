@@ -1,0 +1,27 @@
+---
+title: 'DESTINATION_MISMATCH'
+description: 'HTTP 422: Destination mismatch'
+---
+
+**HTTP status:** 422 · **Title:** "Destination mismatch"
+
+## When it fires
+
+`POST /v1/partner/accounts/{accountId}/withdrawals` stated a `destination` that is not the account's registered destination: a different network, or a different address.
+
+## Why it happens
+
+A withdrawal only ever goes to the destination registered for the account. The body may state that destination to confirm it, but it can never choose another one, so a request naming any other destination is refused rather than redirected. Nothing was recorded.
+
+A `0x` address is compared without regard to letter case, so the registered address in any case matches. A Solana address must match exactly.
+
+## How to fix
+
+- Leave `destination` out: the withdrawal goes to the registered destination.
+- Or state the registered destination exactly as `GET /v1/partner/accounts/{accountId}` returns it.
+- To send to a different address, change the account's destination first (`PATCH /v1/partner/accounts/{accountId}`). Withdrawals are then held for 24 hours.
+
+## Related codes
+
+- [`WITHDRAWALS_HELD`](/developer-docs/api-errors/WITHDRAWALS_HELD): the pause that follows a destination change
+- [`IDEMPOTENCY_KEY_CONFLICT`](/developer-docs/api-errors/IDEMPOTENCY_KEY_CONFLICT): a retry stating a destination other than the first request's

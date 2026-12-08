@@ -1,24 +1,32 @@
 ---
 title: 'RATE_LIMIT_UNAVAILABLE'
-description: 'HTTP 503 — Rate limit subsystem unavailable'
+description: 'HTTP 503: Rate limit subsystem unavailable'
 ---
 
-**HTTP status:** 503 · **Title:** "Rate limit subsystem unavailable" · **Retry-After:** computed per response
+**HTTP status:** 503 · **Title:** "Rate limit subsystem unavailable" · **Retry-After:** 1s for a momentary blip; at most 15s during a longer outage
 
 ## When it fires
 
-The API could not check your rate limit for this request because the rate-limiting system was briefly unavailable. Rather than serve the request without enforcing your tier's limit, the API refuses it with a retryable error.
+The API could not check your rate limit for this request because the rate-limiting system was unavailable. The API never serves a request without checking your limit, so it refuses it with a retryable error.
 
-This is short-lived by design. If the rate limiter stays unavailable, the API stops returning this code and serves requests without limit enforcement until it recovers.
+Nothing was processed: a refused trade, withdrawal, redemption or claim was not placed. This is the rate-limit counterpart to [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE).
+
+There are two cases:
+
+- **A momentary blip, on any endpoint: `Retry-After: 1`.** It usually clears within a fraction of a second.
+- **A longer outage.** The API keeps serving, but each server holds you to a reduced share of your limit, so you may see [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) sooner than usual. Requests that change state (placing or confirming a trade, withdrawals, redemptions, claims, account changes) normally get that same reduced share. During an incident Kash may instead refuse them with this code until the rate limiter recovers. Read requests keep working at the reduced share, except partner trade history, which is refused with this code until the rate limiter recovers.
+
+  When a request is refused during an outage, `Retry-After` is the number of seconds until the API next tries to reach the rate limiter, which it does every 15 seconds. The refusal lasts until recovery, so a retry may be refused again with a new `Retry-After`.
 
 ## Why it happens
 
 - A momentary infrastructure blip, usually cleared within a fraction of a second.
-- Contention during a very large burst of traffic.
+- A longer outage of the rate-limiting system.
 
 ## How to fix
 
-- **Honour `Retry-After`.** The TypeScript SDK retries 5xx responses with exponential backoff by default, so most occurrences never reach your code. If you disabled SDK retries (`maxRetries: 0`), add your own backoff.
+- **Honour `Retry-After`.** The TypeScript SDK retries 5xx responses with exponential backoff by default, so most occurrences never reach your code. If you disabled SDK retries (`maxRetries: 0`), add your own backoff, and expect more than one refusal during an outage.
+- **Retrying a refused write is safe.** Nothing was processed. Send the same `Idempotency-Key` (or `clientRequestId` for trades) on the retry, as you would for any 5xx.
 - **Don't treat it as quota exhaustion.** [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) (429) means you are over your limit; `RATE_LIMIT_UNAVAILABLE` means the limit could not be checked. Don't show it to users as a quota event.
 - If you see these steadily for several minutes, contact ZeroID support with a `requestId`.
 
@@ -29,5 +37,5 @@ This is short-lived by design. If the rate limiter stays unavailable, the API st
 
 ## Related codes
 
-- [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) — 429, you are over your limit
+- [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) — 429, you are over your limit, or during an outage over the reduced share of it
 - [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE) — 503, another dependency is unavailable

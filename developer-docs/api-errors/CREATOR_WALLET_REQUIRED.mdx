@@ -12,8 +12,9 @@ Solana wallet yet. Nothing was written.
 
 ## Why it happens
 
-A user's wallet is created when they first sign in to the Kash app. The user's share of the seed is paid
-from it when the market is created, so a submit without one is refused.
+A user's wallet is created when they first sign in to the Kash app. The market is created from that wallet:
+it signs the creation, owns the market, and pays the user's share of the seed when there is one. So a
+wallet is needed even when Kash covers the whole seed, and a submit without one is refused.
 
 ## How to fix
 

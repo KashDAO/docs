@@ -5,7 +5,7 @@ description: 'Inspect and edit ~/.kash/config.json (multi-profile).'
 
 Inspect and edit ~/.kash/config.json (multi-profile).
 
-> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash config <subcommand> --help` — this page is the structured reference.
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash config <subcommand> --help`. This page is the structured reference.
 
 ## Usage
 
@@ -25,8 +25,8 @@ Set a single config field.
 
 **Arguments**
 
-- `key` — config field for the API-backed commands: `apiKey`, `baseUrl` or `apiVersion`
-- `value` — value to set
+- `key`: one of `apiKey`, `baseUrl` or `apiVersion`
+- `value`: value to set
 
 ```bash
 kash config set baseUrl https://api.kash.bot/v1
@@ -43,7 +43,7 @@ Switch the active profile (writes currentProfile to the config file).
 
 **Arguments**
 
-- `profile` — profile name
+- `profile`: profile name
 
 **Options**
 
@@ -57,7 +57,7 @@ Delete a named profile from the config file.
 
 **Arguments**
 
-- `profile` — profile name to remove
+- `profile`: profile name to remove
 
 ### `kash config reset`
 
@@ -86,7 +86,7 @@ Merge a `kash config export` bundle into the local config (mode 0600).
 
 **Arguments**
 
-- `file` (optional) — path to a JSON bundle (omit to read from stdin)
+- `file` (optional): path to a JSON bundle (omit to read from stdin)
 
 **Options**
 

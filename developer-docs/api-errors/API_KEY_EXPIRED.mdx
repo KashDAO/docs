@@ -1,19 +1,19 @@
 ---
 title: 'API_KEY_EXPIRED'
-description: 'HTTP 401 — API key expired'
+description: 'HTTP 401: API key expired'
 ---
 
 **HTTP status:** 401 · **Title:** "API key expired"
 
 ## When it fires
 
-The key has an expiry date and the current time is past it.
+The key has an expiry date and that time has been reached. A key stops working at its expiry time exactly, by the API's clock, not a moment after it. A key with no expiry date never expires. A revoked key returns [`API_KEY_REVOKED`](/developer-docs/api-errors/API_KEY_REVOKED) instead, whether or not it has also expired.
 
 ## Why it happens
 
 - The key was issued with an expiry (recommended for CI keys, contractor access and demos).
 - An expiry was set on a long-lived key during a security review.
-- Nothing about the key changed; the clock simply passed its expiry.
+- Nothing about the key changed; the clock simply reached its expiry.
 
 ## How to fix
 

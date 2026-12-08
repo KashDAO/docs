@@ -1,0 +1,27 @@
+---
+title: 'RECIPIENT_NOT_ALLOWED'
+description: 'HTTP 422: Recipient not allowed'
+---
+
+**HTTP status:** 422 · **Title:** "Recipient not allowed"
+
+## When it fires
+
+Kash cannot send to the destination:
+
+- `POST /v1/partner/accounts` or `PATCH /v1/partner/accounts/{accountId}` tried to register it;
+- `POST /v1/partner/accounts/{accountId}/withdrawals` would have sent to it.
+
+## Why it happens
+
+While Kash screens destinations, a destination is checked when it is registered or changed and, once the unified withdrawal limits are on for partner withdrawals, again before a withdrawal is sent. Which check refused it is not disclosed. Nothing was recorded, and for a withdrawal the balance is unchanged.
+
+## How to fix
+
+- Register a different destination for the user (`PATCH /v1/partner/accounts/{accountId}`).
+- Retrying the same request will not help. If you believe the refusal is wrong, contact ZeroID support from the info button in the Kash web app → **Feedback**, or on [Discord](https://discord.com/invite/n9eumqjMPb), with the `accountId`.
+
+## Related codes
+
+- [`DESTINATION_MISMATCH`](/developer-docs/api-errors/DESTINATION_MISMATCH): the request named a destination other than the registered one
+- [`DESTINATION_NOT_SUPPORTED`](/developer-docs/api-errors/DESTINATION_NOT_SUPPORTED): a network Kash does not withdraw to

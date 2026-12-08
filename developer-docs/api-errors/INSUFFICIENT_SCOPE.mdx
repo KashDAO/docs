@@ -1,6 +1,6 @@
 ---
 title: 'INSUFFICIENT_SCOPE'
-description: 'HTTP 403 — Insufficient scope'
+description: 'HTTP 403: Insufficient scope'
 ---
 
 **HTTP status:** 403 · **Title:** "Insufficient scope"
@@ -20,15 +20,19 @@ The key authenticated successfully but does not carry the scope the endpoint req
 - Issue a key with the scopes you need (or revoke the old one and issue a replacement).
 - Follow least privilege: don't add scopes you don't need. A narrow key limits the damage if it leaks.
 
-| Scope             | Endpoints                                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `markets:read`    | `GET /v1/markets`, `GET /v1/markets/:id`, `GET /v1/markets/:id/predictions`, `GET /v1/markets/:id/disputes` |
-| `markets:quote`   | `GET /v1/markets/:id/quote`                                                                                                                                                                 |
-| `trades:read`     | `GET /v1/trades`, `GET /v1/trades/:id`, `GET /v1/traces/:correlationId`                                                                                                                     |
-| `trades:write`    | `POST /v1/trades`, `POST /v1/trades/:id/confirm`, `POST /v1/redemptions`, `POST /v1/markets/:id/disputes` |
-| `portfolio:read`  | `GET /v1/portfolio`, `GET /v1/portfolio/positions`                                                                                                                                          |
-| `webhooks:manage` | `GET /v1/webhooks/events`, `POST /v1/webhooks/events/:eventId/redeliver`, `POST /v1/auth/api-keys/me/webhook-secret/rotate`                                                                  |
-| `auth:manage`     | `GET /v1/account/usage`                                                                                                                                                                     |
+| Scope              | Endpoints                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `markets:read`     | `GET /v1/markets`, `GET /v1/markets/:id`, `GET /v1/markets/:id/predictions`, `GET /v1/markets/:id/disputes`                                                  |
+| `markets:quote`    | `GET /v1/markets/:id/quote`                                                                                                                                  |
+| `markets:write`    | Every `/v1/market-conversations` and `/v1/market-requests` endpoint, reads included                                                                          |
+| `trades:read`      | `GET /v1/trades`, `GET /v1/trades/:id`, `GET /v1/traces/:correlationId`                                                                                      |
+| `trades:write`     | `POST /v1/trades`, `POST /v1/trades/:id/confirm`, `POST /v1/redemptions`, `POST /v1/markets/:id/disputes`, `POST /v1/revenue-share/claims`                   |
+| `portfolio:read`   | `GET /v1/balance`, `GET /v1/portfolio`, `GET /v1/portfolio/positions`, `GET /v1/portfolio/claimable`, `GET /v1/revenue-share`, `GET /v1/revenue-share/items` |
+| `webhooks:manage`  | `GET /v1/webhooks/events`, `POST /v1/webhooks/events/:eventId/redeliver`, `POST /v1/auth/api-keys/me/webhook-secret/rotate`                                  |
+| `auth:manage`      | `GET /v1/account/usage`                                                                                                                                      |
+| `partner:accounts` | Every `/v1/partner/accounts` endpoint, withdrawals included. Partner keys only.                                                                              |
+
+Endpoints that are not generally available are not listed.
 
 See [Authentication](/developer-docs/rest-api/authentication) for how scopes are assigned.
 

@@ -1,0 +1,26 @@
+---
+title: 'REVENUE_SHARE_CLAIMS_PAUSED'
+description: 'HTTP 409: Revenue-share claims paused'
+---
+
+**HTTP status:** 409 · **Title:** "Revenue-share claims paused"
+
+## When it fires
+
+`POST /v1/revenue-share/claims` was called while revenue-share claims are paused platform-wide.
+
+## Why it happens
+
+Kash has paused claims. `GET /v1/revenue-share` reports this as `claimsEnabled: false`. Nothing was recorded, and your balance is unaffected.
+
+This is not the same as the claims endpoint being switched off, which answers [`ROUTE_DISABLED`](/developer-docs/api-errors/ROUTE_DISABLED) with `Retry-After`.
+
+## How to fix
+
+- Retry later with the same `Idempotency-Key`. A refusal is not stored, so the same key works once claims reopen.
+- Poll `GET /v1/revenue-share` and claim once `claimsEnabled` is `true`.
+
+## Related codes
+
+- [`REVENUE_SHARE_NOTHING_CLAIMABLE`](/developer-docs/api-errors/REVENUE_SHARE_NOTHING_CLAIMABLE): claims are open, but nothing is ready to claim
+- [`REVENUE_SHARE_CLAIMS_NOT_READY`](/developer-docs/api-errors/REVENUE_SHARE_CLAIMS_NOT_READY): claims cannot be taken yet, for a short while

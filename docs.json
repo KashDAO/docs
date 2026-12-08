@@ -163,6 +163,7 @@
               "developer-docs/cli/markets",
               "developer-docs/cli/portfolio",
               "developer-docs/cli/quote",
+              "developer-docs/cli/redeem",
               "developer-docs/cli/requests",
               "developer-docs/cli/schema",
               "developer-docs/cli/setup",
@@ -170,8 +171,7 @@
               "developer-docs/cli/trade",
               "developer-docs/cli/version",
               "developer-docs/cli/webhooks",
-              "developer-docs/cli/with-retry",
-              "developer-docs/cli/redeem"
+              "developer-docs/cli/with-retry"
             ]
           },
           {
@@ -213,7 +213,9 @@
               "developer-docs/api-errors/CONFIRMATION_TOKEN_USED",
               "developer-docs/api-errors/CREATOR_WALLET_REQUIRED",
               "developer-docs/api-errors/CREATOR_X_ACCOUNT_REQUIRED",
+              "developer-docs/api-errors/DAILY_LIMIT_EXCEEDED",
               "developer-docs/api-errors/DEPENDENCY_UNAVAILABLE",
+              "developer-docs/api-errors/DESTINATION_MISMATCH",
               "developer-docs/api-errors/DESTINATION_NOT_SUPPORTED",
               "developer-docs/api-errors/DISPUTE_ALREADY_FILED",
               "developer-docs/api-errors/DISPUTE_DECIDED",
@@ -254,11 +256,15 @@
               "developer-docs/api-errors/POSITION_NOT_CLAIMABLE",
               "developer-docs/api-errors/RATE_LIMIT_EXCEEDED",
               "developer-docs/api-errors/RATE_LIMIT_UNAVAILABLE",
+              "developer-docs/api-errors/RECIPIENT_NOT_ALLOWED",
               "developer-docs/api-errors/REDEMPTIONS_NOT_ENABLED",
               "developer-docs/api-errors/RELEASE_REQUIRES_EMPTY_ACCOUNT",
               "developer-docs/api-errors/REQUEST_SIGNATURE_INVALID",
               "developer-docs/api-errors/REQUEST_TIMEOUT",
               "developer-docs/api-errors/RESOURCE_NOT_FOUND",
+              "developer-docs/api-errors/REVENUE_SHARE_CLAIMS_NOT_READY",
+              "developer-docs/api-errors/REVENUE_SHARE_CLAIMS_PAUSED",
+              "developer-docs/api-errors/REVENUE_SHARE_NOTHING_CLAIMABLE",
               "developer-docs/api-errors/ROUTE_DISABLED",
               "developer-docs/api-errors/SMART_ACCOUNT_NOT_PROVISIONED",
               "developer-docs/api-errors/SPENDING_LIMIT_EXCEEDED",
@@ -270,7 +276,8 @@
               "developer-docs/api-errors/WEBHOOK_REPLAY_LIMIT_REACHED",
               "developer-docs/api-errors/WEBHOOK_SECRET_ROTATION_COOLDOWN",
               "developer-docs/api-errors/WITHDRAWALS_HELD",
-              "developer-docs/api-errors/WITHDRAWAL_BELOW_MINIMUM"
+              "developer-docs/api-errors/WITHDRAWAL_BELOW_MINIMUM",
+              "developer-docs/api-errors/WITHDRAWAL_NETWORK_DISABLED"
             ]
           },
           {

@@ -1,0 +1,29 @@
+---
+title: 'DAILY_LIMIT_EXCEEDED'
+description: 'HTTP 409: Daily withdrawal limit exceeded'
+---
+
+**HTTP status:** 409 · **Title:** "Daily withdrawal limit exceeded"
+
+## When it fires
+
+`POST /v1/partner/accounts/{accountId}/withdrawals` would take the user over the most they can withdraw in any rolling 24 hours. It fires only once the unified withdrawal limits are on for partner withdrawals. The `detail` states the limit in atomic units when it can be read.
+
+## Why it happens
+
+Every user has one withdrawal limit, whichever way they withdraw: through your integration or in the Kash app. It counts each withdrawal of the last 24 hours that has not failed or been cancelled, by its `amountAtomic`. Nothing was recorded.
+
+## How to fix
+
+- Wait for the time in the `Retry-After` header, then send the withdrawal again.
+- Or withdraw a smaller amount that fits within the limit now.
+- An amount above the limit on its own is refused however long you wait: withdraw at most the limit at a time.
+
+## Response headers
+
+- `Retry-After: <seconds>`: how long until the oldest counted withdrawal leaves the 24-hour window, and the `detail` gives that time. Left out when no earlier withdrawal is counted, or when that time could not be read.
+
+## Related codes
+
+- [`INSUFFICIENT_BALANCE`](/developer-docs/api-errors/INSUFFICIENT_BALANCE): the balance, not the limit, cannot cover the amount
+- [`WITHDRAWAL_BELOW_MINIMUM`](/developer-docs/api-errors/WITHDRAWAL_BELOW_MINIMUM): the amount is too small to withdraw

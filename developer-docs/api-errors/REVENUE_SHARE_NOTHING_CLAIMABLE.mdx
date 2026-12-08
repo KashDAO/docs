@@ -1,0 +1,31 @@
+---
+title: 'REVENUE_SHARE_NOTHING_CLAIMABLE'
+description: 'HTTP 409: Nothing to claim'
+---
+
+**HTTP status:** 409 · **Title:** "Nothing to claim"
+
+## When it fires
+
+`POST /v1/revenue-share/claims` was called and your key's user has no open claim and no revenue share that is ready to claim.
+
+## Why it happens
+
+A share becomes claimable once it is approved, past its hold period, still owed to the Solana wallet it was approved to, and inside the payout ceiling. Until then it sits in another bucket:
+
+- **Awaiting approval** or **under review.**
+- **In hold.** `heldUntil` says when the earliest one is released.
+- **Qualifying.** An ambassador share waits until the volume threshold is met.
+- **Needs support.** The wallet changed since approval, or the share is blocked or above the ceiling.
+- **Rejected.**
+- **Already claiming or paid.**
+
+## How to fix
+
+- Read `GET /v1/revenue-share` to see which bucket each amount is in, and claim once `claimableAtomic` is above `0`.
+- The outcome is stored against your `Idempotency-Key`, so a retry with the same key answers the same way. Send a new key to ask again.
+
+## Related codes
+
+- [`REVENUE_SHARE_CLAIMS_PAUSED`](/developer-docs/api-errors/REVENUE_SHARE_CLAIMS_PAUSED): claims are paused platform-wide
+- [`REVENUE_SHARE_CLAIMS_NOT_READY`](/developer-docs/api-errors/REVENUE_SHARE_CLAIMS_NOT_READY): claims cannot be taken yet, for a short while

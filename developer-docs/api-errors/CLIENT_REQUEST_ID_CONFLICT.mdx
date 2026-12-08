@@ -1,13 +1,15 @@
 ---
 title: 'CLIENT_REQUEST_ID_CONFLICT'
-description: 'HTTP 409 — Client request id conflict'
+description: 'HTTP 409: Client request id conflict'
 ---
 
 **HTTP status:** 409 · **Title:** "Client request id conflict"
 
 ## When it fires
 
-You sent a `clientRequestId` in the body of `POST /v1/trades` that you already used for an earlier trade with a **different body**. Once you opt in, a `clientRequestId` is unique per user.
+You sent a `clientRequestId` in the body of `POST /v1/trades` that you already used for an earlier trade with a **different body**: a different `marketId`, `outcomeIndex`, `side`, `amount`, `exactShareSell` or `metadata`. An absent `metadata` and `{}` count as the same. Once you opt in, a `clientRequestId` is unique per account: the `Kash-Account` account for a partner key, the key's own user otherwise.
+
+The same `clientRequestId` with the same body never returns this code. It returns the earlier trade with `200` and `_meta.idempotent: true` and places nothing, even when two identical requests arrive at the same moment.
 
 ## Why it happens
 
