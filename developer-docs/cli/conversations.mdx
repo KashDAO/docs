@@ -1,0 +1,87 @@
+---
+title: 'conversations'
+description: 'Draft a market in a conversation with Kash (preview; markets:write scope).'
+---
+
+Draft a market in a conversation with Kash (preview; markets:write scope).
+
+Requires `@kashdao/cli` 0.4.0 or later. For a walkthrough from the first message to a live market, see [Create a market through the API](/developer-docs/rest-api/create-a-market).
+
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash conversations <subcommand> --help` — this page is the structured reference.
+
+## Usage
+
+```bash
+kash conversations <subcommand> [options]
+```
+
+## Subcommands
+
+### `kash conversations start`
+
+Start a conversation to draft a market.
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
+| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+
+### `kash conversations send`
+
+Send a message to a conversation; `--wait` prints the reply.
+
+**Arguments**
+
+- `conversationId` — conversation UUID
+- `message` — what you want to say, up to 2,000 characters (quote it)
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
+| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+| `--wait` | wait for the reply and print it |
+| `--create-market` | ask Kash to turn the conversation into a market now |
+| `--timezone <iana>` | your IANA time zone (e.g. America/Edmonton), to read dates like "next Friday" (default UTC) |
+| `--timeout <s>` | with `--wait`: give up after this many seconds (default 180) |
+| `--poll-interval <s>` | with `--wait`: seconds between reads (default 3) |
+
+### `kash conversations show`
+
+Show a conversation: reply status, latest message, drafted market request.
+
+**Arguments**
+
+- `conversationId` — conversation UUID
+
+### `kash conversations messages`
+
+Read a conversation transcript; `--after` reads only what is new.
+
+**Arguments**
+
+- `conversationId` — conversation UUID
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--after <position>` | the `after` of a previous read: read only what follows it |
+| `-l, --limit <n>` | turns per page (1-100) |
+| `-a, --all` | read every page to the end of the transcript |
+
+### `kash conversations list`
+
+List your market conversations, newest first.
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `-l, --limit <n>` | page size (1-100) |
+| `-c, --cursor <cursor>` | pagination cursor |
+| `-a, --all` | walk every page (use with `--json` for export) |
+| `--ndjson` | stream results as newline-delimited JSON (one record per line); implies `--all` |

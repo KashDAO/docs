@@ -1,0 +1,96 @@
+---
+title: 'requests'
+description: 'Quote, submit and follow market requests (preview; markets:write scope).'
+---
+
+Quote, submit and follow market requests (preview; markets:write scope).
+
+Requires `@kashdao/cli` 0.4.0 or later. For a walkthrough from the first message to a live market, see [Create a market through the API](/developer-docs/rest-api/create-a-market).
+
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash requests <subcommand> --help` — this page is the structured reference.
+
+## Usage
+
+```bash
+kash requests <subcommand> [options]
+```
+
+## Subcommands
+
+### `kash requests list`
+
+List your market requests, newest first.
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--conversation <id>` | only the requests this conversation drafted |
+| `-l, --limit <n>` | page size (1-100) |
+| `-c, --cursor <cursor>` | pagination cursor |
+| `-a, --all` | walk every page (use with `--json` for export) |
+| `--ndjson` | stream results as newline-delimited JSON (one record per line); implies `--all` |
+
+### `kash requests show`
+
+Show a market request: status, fee, review feedback and market.
+
+**Arguments**
+
+- `requestId` — market request UUID
+
+### `kash requests quote`
+
+Show what submitting a market request costs now, and what blocks it.
+
+**Arguments**
+
+- `requestId` — market request UUID
+
+### `kash requests submit`
+
+Quote a market request, confirm the price, and submit it for review.
+
+**Arguments**
+
+- `requestId` — market request UUID
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
+| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+| `--launch <mode>` | how the market launches: auto \| kash_and_x \| kash_only (default auto: keeps a launch already chosen, else announces from your X account when one is connected, else Kash only) |
+| `-y, --yes` | submit at the quoted price without asking (required without a terminal, and with `--json` or `--quiet`) |
+
+### `kash requests withdraw`
+
+Withdraw a market request that is not yet approved.
+
+**Arguments**
+
+- `requestId` — market request UUID
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
+| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+
+### `kash requests watch`
+
+Wait until a market request reaches a status (default: live or one that needs you).
+
+**Arguments**
+
+- `requestId` — market request UUID
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--until <statuses>` | comma-separated statuses to stop on (draft, submitted, changes_requested, approved, dispatching, live, failed, rejected, withdrawn) |
+| `--timeout <s>` | give up after this many seconds (default 600) |
+| `--poll-interval <s>` | seconds between reads (default 10, minimum 1) |

@@ -82,6 +82,14 @@ kash portfolio positions
 # Account telemetry
 kash account usage
 
+# Create a market (preview; needs the markets:write scope and @kashdao/cli 0.4.0 or later)
+kash conversations start
+kash conversations send <conversation-id> "Will it snow in Calgary on 1 December?" --wait
+kash conversations show <conversation-id>   # names the market request it drafted
+kash requests quote <request-id>
+kash requests submit <request-id>           # shows the price and asks you to confirm
+kash requests watch <request-id>
+
 # Webhooks
 kash webhooks list --status failed --limit 20
 kash webhooks redeliver <event-id>
