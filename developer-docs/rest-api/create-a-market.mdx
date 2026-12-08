@@ -326,7 +326,7 @@ The response carries the quote twice, as `quote` and as `data`. Amounts are atom
 
 `blockers[].field` is one of `cover`, `seed`, `fee`, `content`, `sponsorship`, `price`, `readiness` or `template`. A blocker with `retryable: true` (a cover image still being made, for example) clears by waiting; quote again a little later. A `fee` blocker means the balance does not cover the payment: the user needs to add USDC. A `readiness` or `template` blocker means the assistant must look at the draft again: continue the conversation (step 2).
 
-If the user wants to know the request id without the conversation, `GET /v1/market-requests?conversationId=<conversationId>` lists the requests a conversation drafted.
+To find a request from its conversation later, `GET /v1/market-requests?conversationId=<conversationId>` lists the requests that conversation drafted.
 
 ### Free launches
 
