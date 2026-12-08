@@ -661,14 +661,7 @@ The full list for the conversation routes, including the partner cases, is in [E
 - **20 drafting requests a minute per user.** Starting conversations and sending messages count together, across every key acting for that user. Past it: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
 - **5 submits or withdrawals a minute per user**, counted together across every key acting for that user, the partner's included. A retry with the same `Idempotency-Key` counts too. Past it: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
 - **20 quotes a minute per user**, across every key acting for that user. A partner key is also limited to 120 quotes a minute across its whole organisation. Past either: `429 RATE_LIMIT_EXCEEDED` with `Retry-After`.
-- **Daily submission limits**, per user and per key, counted from 00:00 UTC: `429 MARKET_CREATION_DAILY_LIMIT_REACHED` with `Retry-After` to 00:00 UTC. A retry with the same `Idempotency-Key` is never counted again. The limits are your key's tier's:
-
-  | Key tier | Submissions a day per user | Submissions a day per key |
-  | -------- | -------------------------- | ------------------------- |
-  | `free` | 5 | 10 |
-  | `developer` | 20 | 100 |
-  | `enterprise` | 50 | 500 |
-  | `partner` | 20 | 500 |
+- **Daily submission limits**, per user and per key, counted from 00:00 UTC: `429 MARKET_CREATION_DAILY_LIMIT_REACHED` with `Retry-After` to 00:00 UTC. A retry with the same `Idempotency-Key` is never counted again. They depend on your key's tier and are not published.
 
 - **Daily limits on drafting**, on starting conversations and on sending messages, per user and per key, reset at 00:00 UTC: `429 MARKET_CREATION_DAILY_LIMIT_REACHED`. They depend on your key's tier and are not published.
 - **Daily AI drafting budget.** When it is used up, a message is still accepted with `202`, and the assistant's reply says that the budget is used up and resets at 00:00 UTC.
