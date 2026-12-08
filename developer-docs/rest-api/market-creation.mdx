@@ -1,6 +1,6 @@
 ---
 title: 'Market creation (preview)'
-description: 'Draft a market with the Kash market assistant from your own app: start a conversation, send the user''s messages and read the replies.'
+description: 'Draft a market with the Kash market assistant from your own app: start a conversation, send the user''s messages and read the replies. Then submit the draft as a market request.'
 ---
 
 <Warning>
@@ -9,7 +9,7 @@ description: 'Draft a market with the Kash market assistant from your own app: s
 
 The market creation API lets your server hold the conversation a user would have with the market assistant in the Kash app. You start a conversation for the user, send their messages, and read the assistant's replies, which draft the market. Market text (title, description, resolution criteria and outcome labels) is drafted in English whatever language the user writes in.
 
-New to these routes? Start with the walkthrough, [Draft a market through the API](/developer-docs/rest-api/create-a-market).
+New to these routes? Start with the walkthrough, [Create a market through the API](/developer-docs/rest-api/create-a-market). This page covers the conversation routes. Once a draft is ready, the market request routes (quote, submit, read, list and withdraw, under `/v1/market-requests`) take it through review to a live market: they are covered in the walkthrough, from [Read the price](/developer-docs/rest-api/create-a-market#6-read-the-price).
 
 | Method | Path | Scope | Rate-limit class | Idempotency-Key |
 | ------ | ---- | ----- | ---------------- | --------------- |
@@ -108,8 +108,8 @@ curl "$KASH_API/market-conversations/$CONVERSATION_ID" -H "X-API-Key: $KASH_API_
 | `status` | enum | `queued`: a message is waiting to be picked up. `working`: a reply is being written. `idle`: nothing is in flight. |
 | `queuePosition` | integer \| null | While `queued` behind other conversations: how many are ahead. Approximate. |
 | `estimatedWaitSeconds` | integer \| null | While `queued`: an approximate wait, never a promise. |
-| `readyToPublish` | boolean | The assistant has finished a draft in its latest reply. The API cannot submit it yet: see [What the API does not do yet](#what-the-api-does-not-do-yet). |
-| `marketRequestId` | uuid \| null | The id of the market request linked to this conversation, once one exists. No API route reads or submits it yet. |
+| `readyToPublish` | boolean | The assistant has finished a draft in its latest reply. Quote and submit it through its market request: see [Read the price](/developer-docs/rest-api/create-a-market#6-read-the-price). |
+| `marketRequestId` | uuid \| null | The id of the market request linked to this conversation, once one exists. Read, quote, submit or withdraw it under `/v1/market-requests/{requestId}`. |
 | `latestMessage` | object \| null | The latest message: `id`, `status` and `createdAt`. `status` is `pending` (accepted, not yet handed to the assistant), `published` (handed over) or `failed` (it could not be delivered and will get no reply). |
 
 Your message has been answered when `status` is `idle` and `latestMessage` is your message and not `failed`. Then read the transcript after the position you hold: the reply is the assistant turn written after your message. A message the assistant has answered can still read `pending`, so go by `status` rather than waiting for `published`. If the reply is not in the transcript yet, read again a moment later. Two other cases:
@@ -270,11 +270,12 @@ See [TypeScript SDK](/developer-docs/rest-api/sdks/typescript#market-creation-pr
 
 ## What the API does not do yet
 
-The API stops at the draft. It holds the conversation and reports when the assistant has a draft ready, but it does not yet:
+The API drafts a market, quotes it, submits it and follows it to a live market. It does not yet:
 
-- submit the draft as a market request, or read or change a market request;
-- generate or read the cover image, or quote the market creation fee;
-- send webhooks about a conversation, so read the state to follow it.
+- add custom announcement text, a referenced post or a launch boost to a submit (the Kash app offers them);
+- change a draft's seed, or retry a request whose publishing failed;
+- generate a new cover image;
+- send webhooks about a conversation or a market request, so read the state to follow them.
 
 These come in later releases.
 
