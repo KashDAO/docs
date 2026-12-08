@@ -8,21 +8,25 @@ description: 'HTTP 422: Market request cannot be submitted yet'
 ## When it fires
 
 `POST /v1/market-requests/{requestId}/submit` when the request cannot be submitted as it stands. Nothing was written. The body's
-`blockers` lists every blocker at once, the same list `GET /v1/market-requests/{requestId}/quote`
-returns.
+`blockers` lists every blocker at once, in the same shape as the `blockers` of
+`GET /v1/market-requests/{requestId}/quote`. A quote lists more: it also shows the reasons a submit refuses
+with a `409` of its own (`wallet`, `launch`, `status`, `readiness`, and `template` when the draft has no
+template or it no longer fits). It never lists `sponsorship` or `price`, which only a submit finds.
 
 ## Why it happens
 
-Each blocker has a `field` (what blocks), a `code`, a `message` saying what to change and `retryable`
-(waiting alone can clear it). The fields are:
+Each blocker has a `field` (what blocks), a `code`, a `message` saying what to change, a `suggestion` (or
+`null`), `retryable` (waiting alone can clear it) and `minimumAtomic` (`null` except on a `seed` blocker).
+The fields are:
 
 - `content`: the draft itself, for example an outcome with no settlement condition (`code` names the part);
 - `cover`: the cover image is not ready yet (usually clears on its own), or could not be made;
 - `seed`: the seed is below the minimum for the market's template (`minimumAtomic` is the minimum);
 - `template`: the market's template is no longer offered;
 - `fee`: the user's USDC does not cover their share and what earlier markets still owe;
-- `sponsorship`: Kash's cover is smaller than the quote showed (`expectedSponsoredAtomic`);
-- `price`: the user's share is higher than the quote showed (`expectedYouPayAtomic`).
+- `sponsorship`: Kash's cover is smaller than `expectedSponsoredAtomic`, or shrank while this submit was
+  running;
+- `price`: the user's share is higher than `expectedYouPayAtomic`.
 
 ## How to fix
 

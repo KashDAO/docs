@@ -8,8 +8,9 @@ description: 'HTTP 409: Announcement review required'
 ## When it fires
 
 `POST /v1/market-requests/{requestId}/submit` when the request carries custom announcement text, set in the Kash app, that has not passed
-review for this launch. A review was requested and nothing was submitted. The body's `review.state` is the
-review's state.
+review for this launch. Nothing was submitted. Kash asks for a review of the text, and the body's `review`
+holds its `state` and `reason`. When the review could not be asked for, `review.state` is `unavailable` and
+no review exists yet.
 
 ## Why it happens
 
@@ -18,8 +19,9 @@ request reaches this only when its user added text in the Kash app.
 
 ## How to fix
 
-- Wait for the review, then submit again. If it is rejected, the user changes or removes the text in the
-  Kash app.
+- If `review.state` is `unavailable`, submit again shortly: that asks for the review again.
+- Otherwise wait for the review, then submit again. If it is rejected, the user changes or removes the text
+  in the Kash app.
 
 ## Related codes
 

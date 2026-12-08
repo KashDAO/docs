@@ -15,8 +15,8 @@ take. Nothing was written. The body's `reason` says why.
 - `status_changed`: the request is not a draft or waiting for changes (for example it is already submitted, in
   review, live or withdrawn). A second submit of a request that is already submitted answers this, never the daily
   limit.
-- `draft_changed`: the draft was edited (its version, seed, chain or content) after the quote you submitted against.
-- `template_changed`: the request's market template changed after it was judged.
+- `draft_changed`: the draft was edited (its version, seed, chain or content) while this submit was running.
+- `template_changed`: the request's market template changed while this submit was running.
 - `changed_while_submitting`: another change landed while this submit was running.
 - `sponsorship_locked`: Kash's cover for the request is already being paid, so it cannot change.
 
