@@ -8,7 +8,7 @@ This guide is for developers and agent builders who want their software to creat
 The field-by-field detail of the conversation routes is on the [Market creation](/developer-docs/rest-api/market-creation) reference page. This page is the walkthrough.
 
 <Note>
-**The user pays, as in the Kash app.** Submitting a market through the API costs the user exactly what it costs them in the Kash app: the seed, less any part Kash covers. Submitting moves no money. The seed is taken from the user's USDC only after review approves the market. Every market is reviewed before it goes live on Solana.
+**The user pays, as in the Kash app.** Submitting a market through the API costs the user exactly what it costs them in the Kash app: the seed, less any part Kash covers. Submitting moves no money. The seed is taken from the user's USDC when the market is created on Solana, after review approves it. Every market is reviewed before it goes live on Solana.
 </Note>
 
 ## What you need
@@ -260,11 +260,15 @@ Once the draft is ready, ask for a quote. `GET /v1/market-requests/{requestId}/q
 <CodeGroup>
 ```bash curl
 REQUEST_ID=$(curl -sS "$KASH_API/market-conversations/$CONVERSATION_ID" \
-  -H "X-API-Key: $KASH_API_KEY" | jq -r '.data.marketRequestId')
+  -H "X-API-Key: $KASH_API_KEY" | jq -r '.data.marketRequestId // empty')
 
-curl -sS "$KASH_API/market-requests/$REQUEST_ID/quote" \
-  -H "X-API-Key: $KASH_API_KEY" > quote.json
-jq '.data' quote.json
+if [ -n "$REQUEST_ID" ]; then
+  curl -sS "$KASH_API/market-requests/$REQUEST_ID/quote" \
+    -H "X-API-Key: $KASH_API_KEY" > quote.json
+  jq '.data' quote.json
+else
+  echo "No market request yet: read the state again shortly"
+fi
 ```
 
 ```ts TypeScript
@@ -277,8 +281,12 @@ console.log(quote.seedAtomic, quote.sponsorship, quote.affordability, quote.laun
 ```
 
 ```bash CLI
-REQUEST_ID=$(kash conversations show "$CONVERSATION_ID" --json --quiet | jq -r .marketRequestId)
-kash requests quote "$REQUEST_ID"
+REQUEST_ID=$(kash conversations show "$CONVERSATION_ID" --json --quiet | jq -r '.marketRequestId // empty')
+if [ -n "$REQUEST_ID" ]; then
+  kash requests quote "$REQUEST_ID"
+else
+  echo "No market request yet: read the state again shortly"
+fi
 ```
 </CodeGroup>
 
@@ -319,14 +327,18 @@ The response carries the quote twice, as `quote` and as `data`. Amounts are atom
 | `seedAtomic`, `minimumSeedAtomic` | The seed the market launches with, and the smallest seed allowed. |
 | `sponsorship.sponsoredAtomic` | The part of the seed Kash covers. `sponsored` is `true` when Kash covers any of it, and `reason` says why the launch is or is not covered. |
 | `sponsorship.youPayAtomic` | What the user pays: the seed less Kash's cover. |
-| `affordability` | `balanceAtomic` is the user's USDC; `outstandingAtomic` is what they already owe on their other requests that review has approved (one still in review does not count); `shortfallAtomic` is how much more they need. `affordable` is `null` when the balance could not be read just now: ask again shortly. |
+| `affordability` | `balanceAtomic` is the user's USDC; `outstandingAtomic` is what they already owe on their other requests that review has approved (one still in review does not count); `shortfallAtomic` is how much more they need. `affordable` is `null` when the balance or Kash's cover could not be read just now: ask again shortly. |
 | `launch` | How the market would launch if you submitted now with `launch: "auto"`. See [Choose how the market launches](#choose-how-the-market-launches). `null` when the user's X account could not be read just now. |
-| `blockers` | Everything that stops the submit, each with `field`, `code`, `message` (words you can show the user), `suggestion`, `retryable` and, for a seed below the minimum, `minimumAtomic`. |
-| `submittable` | `true` when nothing blocks the submit. |
+| `blockers` | Everything that stops the submit, each with `field`, `code`, `message` (words you can show the user), `suggestion` (or `null`), `retryable` and `minimumAtomic` (the minimum seed on a `seed` blocker, otherwise `null`). |
+| `submittable` | `true` when nothing blocks the submit and every figure could be read. |
 
 When the request's status does not allow a submit (it is already submitted, live or withdrawn, for example), `sponsorship`, `affordability` and `launch` are `null`, `submittable` is `false`, and the only blocker has `field` `status`. Check `submittable` before you read the price.
 
+When a reading the quote needs fails just now, the quote still answers `200`, with `submittable` `false` and no blocker naming it: the user's balance (`affordable` is `null`), Kash's cover (`sponsorship.reason` is `eligibility_unavailable`, the whole seed shows as payable and `affordable` is `null`), or, for a launch from the user's X account, that account (`launch` is `null`). Quote again shortly.
+
 `blockers[].field` is one of `content`, `cover`, `seed`, `fee`, `sponsorship`, `price`, `template`, `readiness`, `wallet`, `launch` or `status`; Kash may add more. A blocker with `retryable: true` (a cover image still being made, for example) clears by waiting; quote again a little later. A `fee` blocker means the balance does not cover the payment: the user needs to add USDC. A `readiness` or `template` blocker means the assistant must look at the draft again: continue the conversation (step 2). A `wallet` blocker means the user has no Solana wallet yet: they sign in to the Kash app once. A `launch` blocker means the launch cannot go ahead as chosen: see [Choose how the market launches](#choose-how-the-market-launches). A `status` blocker means only a `draft` or a `changes_requested` request can be submitted.
+
+A quote lists every reason at once. A submit answers a `wallet`, `launch`, `status`, `readiness` or `template` reason (no template yet, or one that no longer fits) with a `409` of its own, and the `content`, `seed`, `fee`, `cover` and `template` (no longer offered) blockers, all together, with `422 MARKET_REQUEST_SUBMIT_BLOCKED`: see [Errors](#errors). A quote never lists `sponsorship` or `price`: those blockers come only from a submit, when the price moved.
 
 To find a request from its conversation later, `GET /v1/market-requests?conversationId=<conversationId>` lists the requests that conversation drafted.
 
@@ -338,7 +350,7 @@ Kash covers some launches in whole or in part, on the same terms as in the Kash 
 
 Show the user the quote and ask them to confirm before you submit: the user pays. Then `POST /v1/market-requests/{requestId}/submit` sends the draft for review and answers `200`.
 
-Send back the two figures the user saw, `sponsorship.sponsoredAtomic` as `expectedSponsoredAtomic` and `sponsorship.youPayAtomic` as `expectedYouPayAtomic`. If Kash's cover is now smaller, or the price higher, the submit is refused with `422 MARKET_REQUEST_SUBMIT_BLOCKED` and nothing is written; quote again and ask the user again. Without them no price is enforced, so always send them when the user has seen a price.
+Send back the two figures the user saw, `sponsorship.sponsoredAtomic` as `expectedSponsoredAtomic` and `sponsorship.youPayAtomic` as `expectedYouPayAtomic`. If Kash's cover is now smaller, or the price higher, the submit is refused with `422 MARKET_REQUEST_SUBMIT_BLOCKED` and nothing is written; quote again and ask the user again. Without them the submit takes the price at the moment it runs, whatever the user saw, so always send them when the user has seen a price.
 
 <CodeGroup>
 ```bash curl
@@ -355,7 +367,9 @@ if jq -e '.data.submittable' quote.json > /dev/null; then
     -H "Idempotency-Key: $(uuidgen)" \
     -d "$BODY" | jq '.data'
 else
-  jq -r '.data.blockers[] | "\(.field): \(.message)"' quote.json
+  jq -r 'if (.data.blockers | length) > 0
+         then .data.blockers[] | "\(.field): \(.message)"
+         else "A reading failed just now: quote again shortly" end' quote.json
 fi
 ```
 
@@ -388,7 +402,7 @@ if (quote.submittable) {
 # Shows the quote, asks you to confirm, and sends the quoted figures back.
 kash requests submit "$REQUEST_ID"
 
-# An agent with no terminal reads the quote first, then confirms with --yes.
+# Without a terminal (an agent, or --json or --quiet), confirm with --yes.
 kash requests submit "$REQUEST_ID" --yes --auto-idempotency-key --json --quiet
 ```
 </CodeGroup>
@@ -398,6 +412,8 @@ kash requests submit "$REQUEST_ID" --yes --auto-idempotency-key --json --quiet
 | `expectedSponsoredAtomic` | no | The quote's `sponsorship.sponsoredAtomic`. |
 | `expectedYouPayAtomic` | no | The quote's `sponsorship.youPayAtomic`. |
 | `launch` | no | `auto` (the default), `kash_and_x` or `kash_only`. See below. |
+
+`kash requests submit` always quotes again and submits at that new quote's figures, which it shows before it asks you to confirm. With `--yes` it does not ask, so it can submit at a price other than one you read from an earlier `kash requests quote`; with `--json` the output's `quoted` holds the figures it sent. The CLI has no option to pass expected figures: to hold a submit to a price the user approved earlier, submit through the API or the SDK with `expectedSponsoredAtomic` and `expectedYouPayAtomic`.
 
 Any other field is refused with `400 VALIDATION_FAILED`. The launch options the Kash app offers beyond this choice (custom announcement text, a referenced post, a launch boost) are not available through the API yet: a body naming one of them, or the app's `announceOnCreation`, is refused with `422 MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE`.
 
@@ -436,9 +452,9 @@ A market goes live on Kash either way. The `launch` field decides whether it is 
 The quote's `launch` and the submit's `launch` say what happens, without naming the account:
 
 - `mode`: `kash_and_x`, `kash_only`, or `fixed` when the request already has its announcement post. A request with a fixed launch takes only `auto`; any other value is refused with `409 MARKET_REQUEST_LAUNCH_FIXED`.
-- `poster`: `account` when Kash posts the announcement from the user's X account; `creator` when the user's X account is connected read-only, so the market goes live and Kash asks the user to post it themselves; `none` when nothing is posted from the user's account (Kash only, an account with announcements turned off, or a fixed launch).
+- `poster`: `account` when Kash posts the announcement from the user's X account; `creator` when the user's X account is connected read-only, so the market goes live and Kash asks the user to post it themselves; `none` when nothing is posted from the user's account (Kash only, an account with announcements turned off, a fixed launch, or a Kash + X choice kept from the Kash app that another account posts).
 
-What is posted, and whether, follows the user's X account settings in the Kash app, the same for a market created through the API as for one created in the app. If the X account stops working before the market goes live, the user is asked to reconnect it.
+What is posted, and whether, follows the user's X account settings in the Kash app, the same for a market created through the API as for one created in the app. If the user's X account cannot post when the announcement is due, Kash does not post it from another account: the user is asked to reconnect, and the announcement goes out once the account works again.
 
 ## 8. Follow the request through review
 
@@ -538,7 +554,17 @@ At `live`, `market.id` is the new market's id and the market can be traded. When
 
 ## Withdraw a request
 
-`POST /v1/market-requests/{requestId}/withdraw` takes an empty body and answers `200` with `{ "id": "…", "status": "withdrawn" }`. It works while the request is `draft`, `submitted` or `changes_requested`; at any other status it is refused with `409 MARKET_REQUEST_NOT_WITHDRAWABLE`, whose body's `requestStatus` is the request's status (the body's `status` is the HTTP status, 409). Kash's cover held for the request is given back. A withdrawn request is final.
+`POST /v1/market-requests/{requestId}/withdraw` takes an empty body and answers `200` with the result twice, as `marketRequest` and as `data`:
+
+```json
+{
+  "marketRequest": { "id": "8e2d4c71-3b9a-4f05-a6e1-2c7d9b0f4e18", "status": "withdrawn" },
+  "data":          { "id": "8e2d4c71-3b9a-4f05-a6e1-2c7d9b0f4e18", "status": "withdrawn" },
+  "_meta": { "requestId": "…", "timestamp": "2026-11-21T09:40:00.000Z", "idempotent": false }
+}
+```
+
+It works while the request is `draft`, `submitted` or `changes_requested`; at any other status it is refused with `409 MARKET_REQUEST_NOT_WITHDRAWABLE`, whose body's `requestStatus` is the request's status (the body's `status` is the HTTP status, 409). Kash's cover held for the request is given back. A withdrawn request is final.
 
 <CodeGroup>
 ```bash curl
@@ -576,7 +602,7 @@ kash requests list
 ```
 </CodeGroup>
 
-A key sees the requests drafted by the conversations it can see: see [Who can see a conversation](/developer-docs/rest-api/market-creation#who-can-see-a-conversation). Requests drafted in the Kash app are not available through the API, and anything else answers `404 MARKET_REQUEST_NOT_FOUND`. A request drafted through the API stays the user's own: they can also see and finish it in the Kash app. If the user submits it there while you submit it through the API, one submit wins and the other is refused with `409 MARKET_REQUEST_CONFLICT`.
+A key sees the requests drafted by the conversations it can see: see [Who can see a conversation](/developer-docs/rest-api/market-creation#who-can-see-a-conversation). Requests drafted in the Kash app are not available through the API, and anything else answers `404 MARKET_REQUEST_NOT_FOUND`. A request drafted through the API stays the user's own: they can also see and finish it in the Kash app. If the user submits it there while you submit it through the API, only one submit goes through: when the Kash app's goes through first, your submit is refused with `409 MARKET_REQUEST_CONFLICT`.
 
 ## Retries and idempotency
 
@@ -632,18 +658,18 @@ Every error is an [RFC 7807](/developer-docs/rest-api/errors) problem body with 
 | ------ | ------ | ---------- |
 | 404 | [`MARKET_REQUEST_NOT_FOUND`](/developer-docs/api-errors/MARKET_REQUEST_NOT_FOUND) | The key cannot see the request: unknown, drafted by another key's user or organisation, or drafted in the Kash app. |
 | 409 | [`MARKET_REQUEST_CONFLICT`](/developer-docs/api-errors/MARKET_REQUEST_CONFLICT) | The request changed while it was being submitted, or is already submitted. Read it again, quote again and retry if it can still be submitted. |
-| 409 | [`MARKET_REQUEST_NOT_READY`](/developer-docs/api-errors/MARKET_REQUEST_NOT_READY) | The draft changed since the assistant checked it, or may duplicate a live market. Continue the conversation until `readyToPublish` is `true`, then submit again. |
+| 409 | [`MARKET_REQUEST_NOT_READY`](/developer-docs/api-errors/MARKET_REQUEST_NOT_READY) | The assistant has not marked this draft ready to submit, the draft changed since it checked it, or it may duplicate a live market. Continue the conversation until `readyToPublish` is `true`, then submit again. |
 | 409 | [`MARKET_REQUEST_TEMPLATE_REFUSED`](/developer-docs/api-errors/MARKET_REQUEST_TEMPLATE_REFUSED) | The draft cannot launch in its current form, for example for its end date. Continue the conversation so the assistant reframes it. |
 | 409 | [`ACCOUNT_NOT_ACTIVE`](/developer-docs/api-errors/ACCOUNT_NOT_ACTIVE) | The partner account in `Kash-Account` is not `active`. A suspended account's requests can be read but not submitted or withdrawn; an account that is still being set up, or whose setup failed, cannot use these routes at all. |
 | 409 | [`MARKET_REQUEST_NOT_WRITABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WRITABLE) | The partner account in `Kash-Account` stopped being active while the submit or withdraw was running. Its requests can be read but not changed. |
 | 409 | [`MARKET_REQUEST_NOT_WITHDRAWABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WITHDRAWABLE) | Only a `draft`, `submitted` or `changes_requested` request can be withdrawn. The body's `requestStatus` is the request's status. |
 | 409 | [`MARKET_REQUEST_LAUNCH_FIXED`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_FIXED) | The request already has its announcement post. Submit with `launch` omitted or `auto`. |
 | 409 | [`MARKET_REQUEST_LAUNCH_BOOST_EXISTS`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_BOOST_EXISTS) | A launch boost bought in the Kash app awaits this market. Finish the submit in the Kash app. |
-| 409 | [`MARKET_REQUEST_ANNOUNCEMENT_REVIEW_REQUIRED`](/developer-docs/api-errors/MARKET_REQUEST_ANNOUNCEMENT_REVIEW_REQUIRED) | The request carries custom announcement text, set in the Kash app, that has not passed review for this launch. A review has been requested; submit again once it is approved. |
+| 409 | [`MARKET_REQUEST_ANNOUNCEMENT_REVIEW_REQUIRED`](/developer-docs/api-errors/MARKET_REQUEST_ANNOUNCEMENT_REVIEW_REQUIRED) | The request carries custom announcement text, set in the Kash app, that has not passed review for this launch. Kash asks for a review, and the body's `review.state` is its state; when it is `unavailable`, the review could not be asked for, so submit again to ask again. Otherwise submit again once the review approves it. |
 | 409 | [`MARKET_REQUEST_CHAIN_UNSUPPORTED`](/developer-docs/api-errors/MARKET_REQUEST_CHAIN_UNSUPPORTED) | The request is for a chain the API does not launch markets on. The user can finish it in the Kash app. |
 | 409 | [`CREATOR_WALLET_REQUIRED`](/developer-docs/api-errors/CREATOR_WALLET_REQUIRED) | The user has no Solana wallet yet. It is created when they first sign in to the Kash app. |
 | 409 | [`CREATOR_X_ACCOUNT_REQUIRED`](/developer-docs/api-errors/CREATOR_X_ACCOUNT_REQUIRED) | The launch announces from the user's X account (`launch: kash_and_x`, or `auto` keeping an earlier Kash + X choice), and none is connected and healthy in the Kash app. Ask them to connect X, or submit with `launch: kash_only`. |
-| 422 | [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED) | Something must change first. The body's `blockers` is the same list a quote returns; fix each one, or wait and quote again when it is `retryable`. |
+| 422 | [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED) | Something must change first. The body's `blockers` lists them all, in the same shape as a quote's `blockers`; fix each one, or wait and quote again when it is `retryable`. |
 | 422 | [`MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE) | The body names a launch option the API does not offer yet. Remove it; use `launch` for the launch choice. |
 
 **Any route:**
