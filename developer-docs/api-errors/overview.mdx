@@ -149,12 +149,15 @@ a realm boundary (for example between a worker and the main thread).
 
 | Code | Title |
 | ---- | ----- |
+| [`ACCOUNT_HEADER_NOT_ALLOWED`](/developer-docs/api-errors/ACCOUNT_HEADER_NOT_ALLOWED) | Kash-Account header not allowed |
+| [`ACCOUNT_HEADER_REQUIRED`](/developer-docs/api-errors/ACCOUNT_HEADER_REQUIRED) | Kash-Account header required |
 | [`AMOUNT_TOO_LARGE`](/developer-docs/api-errors/AMOUNT_TOO_LARGE) | Amount too large |
 | [`CHAIN_NOT_SUPPORTED`](/developer-docs/api-errors/CHAIN_NOT_SUPPORTED) | Chain not supported |
 | [`IDEMPOTENCY_KEY_FORMAT_INVALID`](/developer-docs/api-errors/IDEMPOTENCY_KEY_FORMAT_INVALID) | Idempotency key format invalid |
 | [`IDEMPOTENCY_KEY_TOO_LONG`](/developer-docs/api-errors/IDEMPOTENCY_KEY_TOO_LONG) | Idempotency key too long |
 | [`OUTCOME_INDEX_INVALID`](/developer-docs/api-errors/OUTCOME_INDEX_INVALID) | Outcome index invalid |
 | [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED) | Validation failed |
+| [`WITHDRAWAL_BELOW_MINIMUM`](/developer-docs/api-errors/WITHDRAWAL_BELOW_MINIMUM) | Withdrawal below minimum |
 
 ### 401 Unauthorized
 
@@ -173,12 +176,14 @@ a realm boundary (for example between a worker and the main thread).
 | ---- | ----- |
 | [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE) | Insufficient scope |
 | [`IP_NOT_ALLOWED`](/developer-docs/api-errors/IP_NOT_ALLOWED) | IP not allowed |
-| [`ORGANIZATION_INACTIVE`](/developer-docs/api-errors/ORGANIZATION_INACTIVE) | Account inactive |
+| [`ORGANIZATION_INACTIVE`](/developer-docs/api-errors/ORGANIZATION_INACTIVE) | Organization inactive |
+| [`PARTNER_KEY_REQUIRES_IP_ALLOWLIST`](/developer-docs/api-errors/PARTNER_KEY_REQUIRES_IP_ALLOWLIST) | Partner key requires an IP allowlist |
 
 ### 404 Not Found
 
 | Code | Title |
 | ---- | ----- |
+| [`ACCOUNT_NOT_FOUND`](/developer-docs/api-errors/ACCOUNT_NOT_FOUND) | Account not found |
 | [`MARKET_CONVERSATION_NOT_FOUND`](/developer-docs/api-errors/MARKET_CONVERSATION_NOT_FOUND) | Market conversation not found |
 | [`MARKET_NOT_FOUND`](/developer-docs/api-errors/MARKET_NOT_FOUND) | Market not found |
 | [`MARKET_REQUEST_NOT_FOUND`](/developer-docs/api-errors/MARKET_REQUEST_NOT_FOUND) | Market request not found |
@@ -189,6 +194,7 @@ a realm boundary (for example between a worker and the main thread).
 
 | Code | Title |
 | ---- | ----- |
+| [`ACCOUNT_NOT_ACTIVE`](/developer-docs/api-errors/ACCOUNT_NOT_ACTIVE) | Account not active |
 | [`ACTIVE_KEY_LIMIT_REACHED`](/developer-docs/api-errors/ACTIVE_KEY_LIMIT_REACHED) | Active key limit reached |
 | [`CLIENT_REQUEST_ID_CONFLICT`](/developer-docs/api-errors/CLIENT_REQUEST_ID_CONFLICT) | Client request id conflict |
 | [`CONFIRMATION_EXPIRED`](/developer-docs/api-errors/CONFIRMATION_EXPIRED) | Confirmation expired |
@@ -196,6 +202,7 @@ a realm boundary (for example between a worker and the main thread).
 | [`CONFIRMATION_TOKEN_USED`](/developer-docs/api-errors/CONFIRMATION_TOKEN_USED) | Confirmation token used |
 | [`CREATOR_WALLET_REQUIRED`](/developer-docs/api-errors/CREATOR_WALLET_REQUIRED) | Wallet required |
 | [`CREATOR_X_ACCOUNT_REQUIRED`](/developer-docs/api-errors/CREATOR_X_ACCOUNT_REQUIRED) | X account required |
+| [`DAILY_LIMIT_EXCEEDED`](/developer-docs/api-errors/DAILY_LIMIT_EXCEEDED) | Daily withdrawal limit exceeded |
 | [`DISPUTE_ALREADY_FILED`](/developer-docs/api-errors/DISPUTE_ALREADY_FILED) | Dispute already filed |
 | [`DISPUTE_DECIDED`](/developer-docs/api-errors/DISPUTE_DECIDED) | Dispute already decided |
 | [`DISPUTE_WINDOW_CLOSED`](/developer-docs/api-errors/DISPUTE_WINDOW_CLOSED) | Dispute window closed |
@@ -214,10 +221,14 @@ a realm boundary (for example between a worker and the main thread).
 | [`MARKET_REQUEST_NOT_WRITABLE`](/developer-docs/api-errors/MARKET_REQUEST_NOT_WRITABLE) | Market request not writable |
 | [`MARKET_REQUEST_TEMPLATE_REFUSED`](/developer-docs/api-errors/MARKET_REQUEST_TEMPLATE_REFUSED) | Market template refused |
 | [`POSITION_NOT_CLAIMABLE`](/developer-docs/api-errors/POSITION_NOT_CLAIMABLE) | Position not claimable |
+| [`RELEASE_REQUIRES_EMPTY_ACCOUNT`](/developer-docs/api-errors/RELEASE_REQUIRES_EMPTY_ACCOUNT) | Account is not empty |
+| [`REVENUE_SHARE_CLAIMS_PAUSED`](/developer-docs/api-errors/REVENUE_SHARE_CLAIMS_PAUSED) | Revenue-share claims paused |
+| [`REVENUE_SHARE_NOTHING_CLAIMABLE`](/developer-docs/api-errors/REVENUE_SHARE_NOTHING_CLAIMABLE) | Nothing to claim |
 | [`SMART_ACCOUNT_NOT_PROVISIONED`](/developer-docs/api-errors/SMART_ACCOUNT_NOT_PROVISIONED) | Smart account not provisioned |
 | [`SPENDING_LIMIT_EXCEEDED`](/developer-docs/api-errors/SPENDING_LIMIT_EXCEEDED) | Spending limit exceeded |
 | [`TRADE_NOT_AWAITING_CONFIRMATION`](/developer-docs/api-errors/TRADE_NOT_AWAITING_CONFIRMATION) | Trade not awaiting confirmation |
 | [`WALLET_DELEGATION_NOT_ENABLED`](/developer-docs/api-errors/WALLET_DELEGATION_NOT_ENABLED) | Wallet delegation not enabled |
+| [`WITHDRAWALS_HELD`](/developer-docs/api-errors/WITHDRAWALS_HELD) | Withdrawals held |
 
 ### 410 Gone
 
@@ -230,11 +241,16 @@ a realm boundary (for example between a worker and the main thread).
 
 | Code | Title |
 | ---- | ----- |
+| [`DESTINATION_MISMATCH`](/developer-docs/api-errors/DESTINATION_MISMATCH) | Destination mismatch |
+| [`DESTINATION_NOT_SUPPORTED`](/developer-docs/api-errors/DESTINATION_NOT_SUPPORTED) | Destination not supported |
 | [`MARKET_CONTENT_REFUSED`](/developer-docs/api-errors/MARKET_CONTENT_REFUSED) | Message refused by content rules |
 | [`MARKET_NOT_DISPUTABLE`](/developer-docs/api-errors/MARKET_NOT_DISPUTABLE) | Market not disputable |
 | [`MARKET_NOT_QUOTABLE`](/developer-docs/api-errors/MARKET_NOT_QUOTABLE) | Market not quotable |
 | [`MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE`](/developer-docs/api-errors/MARKET_REQUEST_LAUNCH_EXTRAS_UNAVAILABLE) | Launch option not available |
 | [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED) | Market request cannot be submitted yet |
+| [`NO_POSITION`](/developer-docs/api-errors/NO_POSITION) | No position |
+| [`RECIPIENT_NOT_ALLOWED`](/developer-docs/api-errors/RECIPIENT_NOT_ALLOWED) | Recipient not allowed |
+| [`WITHDRAWAL_NETWORK_DISABLED`](/developer-docs/api-errors/WITHDRAWAL_NETWORK_DISABLED) | Withdrawal network disabled |
 
 ### 429 Too Many Requests
 
@@ -259,6 +275,7 @@ a realm boundary (for example between a worker and the main thread).
 | [`API_TRADE_PROCESSING_HALTED`](/developer-docs/api-errors/API_TRADE_PROCESSING_HALTED) | Service unavailable |
 | [`DEPENDENCY_UNAVAILABLE`](/developer-docs/api-errors/DEPENDENCY_UNAVAILABLE) | Service unavailable |
 | [`RATE_LIMIT_UNAVAILABLE`](/developer-docs/api-errors/RATE_LIMIT_UNAVAILABLE) | Rate limit subsystem unavailable |
+| [`REVENUE_SHARE_CLAIMS_NOT_READY`](/developer-docs/api-errors/REVENUE_SHARE_CLAIMS_NOT_READY) | Revenue-share claims not ready |
 | [`ROUTE_DISABLED`](/developer-docs/api-errors/ROUTE_DISABLED) | Route disabled |
 | [`TRADE_ADMISSION_BUSY`](/developer-docs/api-errors/TRADE_ADMISSION_BUSY) | Trading busy |
 
