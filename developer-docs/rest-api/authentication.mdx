@@ -53,7 +53,7 @@ Each key carries a set of scopes, and each route requires one. A key without the
 
 A key created without an explicit scope list gets `markets:read`, `markets:quote` and `portfolio:read`. Choose the scopes you need when you create the key, and no more: a read-only analytics key should never carry `trades:write`.
 
-`markets:write` is never granted by default, and `markets:read` does not open a market conversation. Ask ZeroID to add `markets:write` to your key.
+`markets:write` is never granted by default, and `markets:read` does not open a market conversation. To add it, turn on **Create markets** when you create a key under **Settings → API Keys** in the web app, or edit an existing key there. Each market costs 20 USDC from your balance when it is created on-chain. A partner key gets it from ZeroID: see [Partner keys](/developer-docs/partner-integration/keys).
 
 ## Tiers
 

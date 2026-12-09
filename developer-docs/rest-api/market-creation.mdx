@@ -21,7 +21,7 @@ New to these routes? Start with the walkthrough, [Create a market through the AP
 
 ## Before you start
 
-- **A key with `markets:write`.** Every route on this page needs it, the reads included: `markets:read` does not open a conversation's transcript. `markets:write` is never granted by default. Ask ZeroID to add it to your key. See [Authentication](/developer-docs/rest-api/authentication#scopes).
+- **A key with `markets:write`.** Every route on this page needs it, the reads included: `markets:read` does not open a conversation's transcript. `markets:write` is never granted by default. Turn on **Create markets** for your key under **Settings → API Keys** in the web app; a partner key gets it from ZeroID. See [Authentication](/developer-docs/rest-api/authentication#scopes).
 - **The user.** A user key acts for its own user. A partner key names the user's account in the `Kash-Account` header on every call, and a user key that sends `Kash-Account` is refused with `400 ACCOUNT_HEADER_NOT_ALLOWED`. See [For partners](#for-partners).
 - **Conversation ids.** Send them in lower case, as the API returns them. The API matches the lower-case form only, so an upper-case copy of a real id answers `404 MARKET_CONVERSATION_NOT_FOUND`. The SDK lower-cases them for you.
 

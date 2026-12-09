@@ -14,7 +14,7 @@ The field-by-field detail of the conversation routes is on the [Market creation]
 ## What you need
 
 - **A Kash account** in the [Kash web app](https://app.kash.bot). The user must have signed in to the Kash app once, which creates their Solana wallet.
-- **An API key with the `markets:write` scope.** Create a key in the web app under **Settings → API Keys**. `markets:write` is never granted by default, and `markets:read` does not open a market conversation. Ask ZeroID to add `markets:write` to your key from the info button in the web app → **Feedback**, or in [Discord](https://discord.com/invite/n9eumqjMPb). See [Authentication](/developer-docs/rest-api/authentication#scopes).
+- **An API key with the `markets:write` scope.** In the web app under **Settings → API Keys**, create a key with **Create markets** turned on, or edit an existing key to turn it on. `markets:write` is never granted by default, and `markets:read` does not open a market conversation. See [Authentication](/developer-docs/rest-api/authentication#scopes).
 - **For the curl examples:** `curl`, `jq` and `uuidgen`. **For the TypeScript examples:** Node 22 or later and `@kashdao/sdk` 0.6.0 or later (`kash.marketConversations` arrived in 0.5.0, `kash.marketRequests` in 0.6.0). **For the CLI examples:** the [`kash` CLI](/developer-docs/cli/overview), `@kashdao/cli` 0.4.0 or later (the [`conversations`](/developer-docs/cli/conversations) and [`requests`](/developer-docs/cli/requests) commands arrived in 0.4.0).
 
 The examples act for the key's own user. A partner acting for one of its users adds a `Kash-Account` header to every call, reads included: see [For partners](#for-partners).
@@ -677,7 +677,7 @@ Every error is an [RFC 7807](/developer-docs/rest-api/errors) problem body with 
 | Status | `code` | What to do |
 | ------ | ------ | ---------- |
 | 400 | [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED) | Fix the body, query or `after` value. |
-| 403 | [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE) | The key lacks `markets:write`. Ask for it to be added. |
+| 403 | [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE) | The key lacks `markets:write`. Turn on **Create markets** for the key under **Settings → API Keys**. |
 | 409 | [`IDEMPOTENCY_KEY_CONFLICT`](/developer-docs/api-errors/IDEMPOTENCY_KEY_CONFLICT) | The same `Idempotency-Key` was sent with a different body. Use a new key for a new call. |
 | 409 | [`IDEMPOTENCY_REQUEST_IN_PROGRESS`](/developer-docs/api-errors/IDEMPOTENCY_REQUEST_IN_PROGRESS) | The first request with this key is still running. Retry with the same key after `Retry-After`. |
 | 429 | [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) | Wait for `Retry-After`. |
