@@ -59,7 +59,7 @@ Use this section when a person asks you to trade with their money. The rules abo
 
 - They create the key at https://app.kash.bot in **Settings → API Keys**. **Read markets**, **Quote prices** and **Read portfolio** are already on. They also switch on **Read trades** and **Place trades**, and leave the rest off. No permission there allows a withdrawal: they withdraw in the app.
 - They save the key in a private file, never in the chat. If a key is pasted in the chat, ask them to revoke it and make another. Check the key's `scopes` with `GET /v1/account/keys`.
-- If a trade ends `failed` with the `errorCode` `wallet_not_delegated`, ask them to sign in to the web app and accept any wallet prompt it shows.
+- If a trade ends `failed` with the `errorCode` `wallet_not_delegated`, ask them to sign in to the web app and accept any wallet prompt it shows. Buys can be `rejected` with `generic_error` for up to 5 minutes after that failure. Then place a new order with a new id.
 - Before the first trade, save a list of what they already hold. Sell only what you bought, and keep a count of those shares for each outcome.
 - A sell is sized in USDC and is taken from the whole holding, so do not buy an outcome they already hold unless they ask you to. If they do, tell them that a later sell can take some of their own shares, and round the amount down, not up.
 
@@ -336,15 +336,18 @@ PAYOUT_ID="$HOME/.kash-payout-1.id"   # a new name for each new withdrawal
 KASH_API_KEY="$(jq -r .key "$KEY_FILE")" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --yes
 ```
 
-The amount is what leaves the balance; fees come out of it. Over HTTP, and to follow the withdrawal: https://docs.kash.bot/developer-docs/rest-api/move-money.
+The amount is what leaves the balance; fees come out of it. Do not quote again before a repeat with the same key. Over HTTP, and to follow the withdrawal: https://docs.kash.bot/developer-docs/rest-api/move-money.
 
-If you made the key for this one withdrawal, revoke it once the withdrawal is `completed` or `failed`, unless the person wants to keep it. Do not revoke it earlier: a withdrawal that has not been sent yet then ends `failed`.
+If you made the key for this one withdrawal, revoke it once the withdrawal is `completed`, `failed` or `cancelled`, unless the person wants to keep it. Do not revoke it earlier: a withdrawal that has not been sent yet then ends `failed`.
 
 ```bash
-kash keys revoke "$(jq -r .id "$KEY_FILE")" && rm "$KEY_FILE"
+KEY_FILE="$HOME/.kash-payout-key.json"
+kash keys revoke "$(jq -r .id "$KEY_FILE")" && mv "$KEY_FILE" "$KEY_FILE.revoked"
 ```
 
-Over HTTP, send `POST /v1/accounts/{signupId}/keys/{keyId}/revoke` with the account secret in the body.
+If you used `--profile` to make the key, use it here too. The next withdrawal then needs a new key, made with the first block.
+
+Over HTTP, send `POST /v1/accounts/{signupId}/keys/{keyId}/revoke` with the body `{ "accountSecret": "…" }`. Read the secret from its file, and never print it or put it in a command line.
 
 ## Common gotchas
 

@@ -129,7 +129,7 @@ The answer is `202` with the withdrawal `pending`. Follow it with `GET /v1/withd
 
 ### If the answer is lost or unclear
 
-A timeout, a dropped connection or a `5xx` does not mean that nothing was sent: the withdrawal may already be recorded and on its way. **Repeat the request with the same `Idempotency-Key` and the same body.** Never send it again with a new key: that is a second withdrawal, and the money can leave twice.
+A timeout, a dropped connection or a `5xx` does not mean that nothing was sent: the withdrawal may already be recorded and on its way. **Repeat the request with the same `Idempotency-Key` and the same body.** Do not quote again before a repeat with the same key. Never send it again with a new key: that is a second withdrawal, and the money can leave twice.
 
 What the answer to the repeat tells you:
 
