@@ -100,7 +100,6 @@ kash account usage
 
 # Agent accounts: keys and recovery with the account secret (0.5.0 or later)
 kash keys list
-kash keys create --name ci
 kash recover --name recovered
 
 # Move money (0.5.0 or later)
@@ -124,7 +123,6 @@ kash requests watch <request-id>
 # Webhooks
 kash webhooks list --status failed --limit 20
 kash webhooks redeliver <event-id>
-kash webhooks rotate-secret
 kash webhooks verify --signature "t=…,v1=…" --body-file payload.json --secret-file secret.txt
 kash webhooks replay payload.json --target http://localhost:3000/webhooks/kash --secret-env KASH_WEBHOOK_SECRET
 
@@ -135,6 +133,8 @@ kash trace <correlation-id>             # get it from: kash trade status <id> --
 kash explain INSUFFICIENT_SCOPE
 kash explain RATE_LIMITED --json
 ```
+
+Two commands print a new secret, so send their output straight to a private file: [`kash keys create`](/developer-docs/cli/keys) and [`kash webhooks rotate-secret`](/developer-docs/cli/webhooks).
 
 Every command supports `--help` for full usage and examples. The pages in this section are the structured reference for each command.
 

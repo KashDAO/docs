@@ -146,7 +146,7 @@ To receive [webhooks](/developer-docs/rest-api/webhooks/overview), add `webhookU
 
 ## 4. Fund the account
 
-Read the account's deposit address with the new key, then send USDC on Solana to it. On staging that is devnet USDC.
+Read the account's deposit address with the new key, then send USDC on Solana to it. On staging that is [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which you ask ZeroID for: there is no public faucet.
 
 ```bash
 export KASH_API_KEY=$(jq -r '.data.key' "$KASH_DIR/trading-key.json")
@@ -222,6 +222,8 @@ RECIPIENT="<the Solana address to pay>"
 curl -sS "$KASH_API/withdrawals/quote?amountAtomic=5000000&network=solana&address=$RECIPIENT" \
   -H "X-API-Key: $KASH_PAYOUT_KEY"
 ```
+
+If you withdraw for a person, being asked to is not the yes. Show them the amount that leaves, the most the fees can be, the least that will arrive, the network and the full address, and wait for a yes to those figures.
 
 Then withdraw 5 USDC. The `Idempotency-Key` is your own id for this one withdrawal, so record it before you send:
 
@@ -358,12 +360,18 @@ kash deposits --wait --min-amount 1 --profile agent
 kash trade buy <market-id> --outcome 0 --amount 1 --client-request-id agent-quickstart-order-1 --wait --profile agent
 
 # Step 6. The profile's own key cannot withdraw. Issue one that can, once, into a private file.
-umask 077
-PAYOUTS="$HOME/.kash-payouts-key.json"
-[ -s "$PAYOUTS" ] || { kash keys create --name payouts --scopes portfolio:read,withdrawals:write --profile agent --json > "$PAYOUTS.answer" && mv "$PAYOUTS.answer" "$PAYOUTS"; }
+# This prints an error if it fails, and never the key.
+PAYOUTS="$HOME/.kash-payout-key.json"
+[ -s "$PAYOUTS" ] || (
+  umask 077
+  if kash keys create --name payouts --scopes portfolio:read,withdrawals:write --profile agent --json --quiet > "$PAYOUTS.new"
+  then mv "$PAYOUTS.new" "$PAYOUTS"
+  else jq .error "$PAYOUTS.new"; exit 1; fi
+)
 
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
-# For another withdrawal, use a new file. An agent with no terminal adds --yes.
+# For another withdrawal, use a new file. With no terminal, add --yes, but only after the person has seen
+# the quote (step 6 above) and said yes to its figures. Being asked to withdraw is not that yes.
 PAYOUT_ID="$HOME/.kash-payout-quickstart-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 KASH_API_KEY="$(jq -r .key "$PAYOUTS")" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent

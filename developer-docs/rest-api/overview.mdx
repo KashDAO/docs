@@ -60,6 +60,10 @@ Staging:    https://api-staging.kash.bot/v1
 
 Production trades on **Solana mainnet**. Staging trades on Solana devnet and is the place to integrate before going live. Production keys start `kash_live_`; staging keys start `kash_test_`.
 
+### Staging test USDC
+
+Staging trades use Kash's own test USDC on Solana devnet, which has no value. **There is no public faucet**: the USDC from public devnet faucets is a different token, and only ZeroID can mint this one. To ask for some, send your account's `depositAddress` in [Discord](https://discord.com/invite/n9eumqjMPb). Partners ask their Kash contact: see [Sandbox](/developer-docs/partner-integration/sandbox#test-usdc).
+
 ## API versions
 
 The URL is versioned (`/v1/`). Within v1, you pick a contract date with the `X-Kash-Api-Version` request header. Two dates are supported:

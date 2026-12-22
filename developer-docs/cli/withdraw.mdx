@@ -27,7 +27,7 @@ kash withdraw <amount> [options]
 | `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
 | `--to <address>` | the destination address |
 | `--network <network>` | the destination network: solana, or one reached through the bridge |
-| `-y, --yes` | withdraw without asking (required without a terminal, and with `--json` or `--quiet`) |
+| `-y, --yes` | withdraw without asking (required without a terminal, and with `--json` or `--quiet`); use it only after a yes to the quote, as below |
 | `--no-wait` | return once the withdrawal is accepted, without waiting for it to finish |
 | `--timeout <seconds>` | how long to wait for the withdrawal to finish (default 600) |
 
@@ -46,6 +46,10 @@ To choose the key yourself, so that your own program can repeat the withdrawal a
 
 With `--idempotency-key`, the run repeats the withdrawal that key made before, or makes a new one if the key has made none. The quote is then for information only: it shows the most the fees can be and the least that arrives for a new withdrawal, and never stops the send. A repeat keeps the figures of the first. The command waits at most 5 seconds for the quote. With `--json`, `quote` is `null` when there is none, and `quoteUnavailable` says why.
 
+<Warning>
+**An agent must not pass `--yes` until the person has said yes to the figures. Being asked to withdraw is not that yes.** First read [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/move-money#3-quote-the-withdrawal), which sends nothing. Show the amount that leaves, the most the fees can be, the least that will arrive, the network and the full address, and wait for the answer.
+</Warning>
+
 ```bash
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
 # For another withdrawal, use a new file.
@@ -53,7 +57,7 @@ PAYOUT_ID="$HOME/.kash-payout-withdraw-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 kash withdraw 25 --to <solana-address> --idempotency-key "$(cat "$PAYOUT_ID")"
 
-# Another withdrawal, through the bridge, from a script with no terminal.
+# Another withdrawal, through the bridge, from a script with no terminal, after a yes to its quote.
 PAYOUT_ID="$HOME/.kash-payout-withdraw-2.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --yes --json --quiet

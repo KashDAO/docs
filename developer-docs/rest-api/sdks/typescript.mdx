@@ -122,26 +122,32 @@ console.log(final.status, final.txHash, final.tokensOut);
 
 On API version `2026-08-19` (the SDK default), `txHash` on a Solana trade is the base58 transaction signature. `waitForCompletion` refuses a trade that is still `pending_confirmation` with a `KashConflictError`; confirm it first. Type guards such as `isCompletedTrade`, `isTerminalTrade` and `isAwaitingConfirmation` narrow a `TradeResource` by status.
 
-**Sell.** On a sell, `amount` is the USDC you want to receive, not a number of shares. Quote the shares first, then ask for what the quote returns:
+**Sell.** On a sell, `amount` is the USDC you want to receive, not a number of shares. Quote the shares first, then ask for what the quote returns. This sells **everything the account holds** of the outcome:
 
 ```ts
-const [position] = await kash.portfolio.positions({ marketId: market.id });
+const outcomeIndex = 0;
+const positions = await kash.portfolio.positions({ marketId: market.id });
+const position = positions.find((p) => p.outcomeIndex === outcomeIndex);
+if (!position) throw new Error(`No shares of outcome ${outcomeIndex} to sell`);
+
 const quote = await kash.quotes.sell({
-  marketId:     market.id,
-  outcomeIndex: position.outcomeIndex,
-  tokensInWad:  position.shares,           // the whole position
+  marketId:    market.id,
+  outcomeIndex,
+  tokensInWad: position.shares,            // the whole position
 });
 
 // usdcOut is atomic USDC. Round up to the next cent, to sell the whole position.
 const cents = (BigInt(quote.usdcOut) + 9_999n) / 10_000n;
 await kash.trades.create({
-  marketId:     market.id,
-  outcomeIndex: position.outcomeIndex,
-  amount:       `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`,
-  side:         'sell',
-  clientRequestId: 'order-55121',
+  marketId: market.id,
+  outcomeIndex,
+  amount:   `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`,
+  side:     'sell',
+  clientRequestId: 'order-55121',          // your order id, saved before this call
 });
 ```
+
+To sell part of the position, quote only those shares and round down instead: `BigInt(quote.usdcOut) / 10_000n`.
 
 The `exactShareSell` field in the types is a preview that production refuses. See [Sell](/developer-docs/rest-api/endpoints/trades#sell) and [Network fee](/developer-docs/rest-api/endpoints/trades#network-fee).
 
@@ -215,6 +221,8 @@ const signup = await kash.accounts.signUp(
   { termsVersion: acceptedTermsVersion, accountSecret },   // the version the agent's operator accepted
   { idempotencyKey }
 );
+saved = { ...saved, signupId: signup.signupId };
+await saveSecurely(saved);
 
 // Waits while the account is created (about a minute), then issues the key.
 const issued = await kash.accounts.issueKey(signup.signupId, { accountSecret, name: 'trading' }, { idempotencyKey: keyRequestKey });
@@ -230,6 +238,7 @@ await kash.accounts.revokeKey(signup.signupId, keyId, { accountSecret });
 - **`issueKey`** asks again with the same `Idempotency-Key` while the account answers `409 ACCOUNT_PROVISIONING` (every `max(pollIntervalMs, Retry-After)`, 12 s by default, which leaves room in the budget for a recovery) and while the account's budget of 5 requests a minute answers `429`. Any other refusal ends the call. Past `timeoutMs` (120 s by default) it throws `KashTimeoutError` (`SDK_POLL_TIMEOUT`): call again with the same `idempotencyKey` to resume. `wait: false` sends once, and `onWait` is called before each pause.
 - **The key is returned once.** A request answered from an earlier one with the same `Idempotency-Key` returns `kind: 'replayed'`, with the key's `id`, `prefix` and `status` but never the key. The SDK never revokes it for you: if you do not hold that key, revoke it with `revokeKey` and issue again.
 - **Scopes.** Without `scopes` a key holds `AGENT_DEFAULT_KEY_SCOPES`: `markets:read`, `markets:quote`, `portfolio:read`, `trades:read`, `trades:write` and `webhooks:manage`. Ask for 1 to 9 of `ACCOUNT_KEY_SCOPES`, none repeated. Both lists, `generateAccountSecret`, and the types and schemas of agent accounts come from `@kashdao/sdk/accounts`.
+- **Back up two things before you fund the account:** the account secret and the sign-up id. Whoever holds both controls the account, and Kash cannot recover a lost secret. What this example saves holds both, and the API key too, so keep the backup as private as the original.
 - **`rotateSecret`** replaces the account secret. Make the new one with `generateAccountSecret()` and save it, with an `idempotencyKey`, before you call `kash.accounts.rotateSecret(signupId, { accountSecret, newAccountSecret }, { idempotencyKey })`. Keep the old secret until the call succeeds. After an unclear answer, repeat the same call with the same key within 24 hours.
 - **Webhooks.** `issueKey` and `recover` take a `webhookUrl`, and the issued key then carries its `webhookSecret`, once.
 - **Nothing secret leaks.** The account secret and every issued key are kept out of the SDK's errors, their `toJSON()` and hook events, and a malformed secret is refused before anything is sent.

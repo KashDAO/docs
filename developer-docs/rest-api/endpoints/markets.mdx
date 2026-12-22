@@ -90,7 +90,7 @@ Response `200`:
     "outcomeIndex": 0,
     "amountIn": "10000000",
     "tokensOut": "18734012471176000000",
-    "effectivePrice": 0.5338,
+    "effectivePrice": 5.338e-13,
     "impliedProbability": 0.5412,
     "reserveAfter": "…",
     "c": "…",
@@ -107,7 +107,7 @@ Response `200`:
 }
 ```
 
-A sell quote carries `tokensIn`, `usdcOut` and `grossRelease` in place of `amountIn` and `tokensOut`. All big numbers are decimal strings. `effectivePrice` and `impliedProbability` are plain numbers for convenience. Responses carry `Cache-Control: public, max-age=10`.
+A sell quote carries `tokensIn`, `usdcOut` and `grossRelease` in place of `amountIn` and `tokensOut`. All big numbers are decimal strings. `effectivePrice` and `impliedProbability` are plain numbers for convenience. `effectivePrice` is in atomic units on both sides: multiply it by 10<sup>12</sup> for USDC per token (`5.338e-13` is 0.5338 USDC). Responses carry `Cache-Control: public, max-age=10`.
 
 Errors: `400 OUTCOME_INDEX_INVALID`, `404 MARKET_NOT_FOUND`, `409 MARKET_NOT_TRADEABLE` (a market cancelled on chain, or a Solana market whose on-chain state is no longer active), `422 MARKET_NOT_QUOTABLE` (the market contract refused to price the request), and `400 CHAIN_NOT_SUPPORTED` for a Solana market when you pin version `2026-04-29`.
 

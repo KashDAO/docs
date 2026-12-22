@@ -85,7 +85,7 @@ curl -X POST https://api.kash.bot/v1/trades \
   -d '{ "marketId": "…", "outcomeIndex": 0, "amount": "9.85", "side": "sell", "clientRequestId": "order-55121" }'
 ```
 
-When the trade runs, the API sells as many shares as it takes to return that amount at the price then. An amount equal to or above what the whole position is worth sells the whole position. To close a position, ask for the quoted `usdcOut` rounded up to the next cent, then read the positions again: if the price rose in between, a few shares are left. Do not send a much larger figure, because the per-trade cap and the daily cap count the `amount` you ask for.
+When the trade runs, the API sells as many shares as it takes to return that amount at the price then. An amount equal to or above what the whole position is worth sells everything the account holds of that outcome, whoever bought it. To close a position, ask for the quoted `usdcOut` rounded up to the next cent, then read the positions again: if the price rose in between, a few shares are left. To sell part of it, quote only those shares and round down. Do not send a much larger figure, because the per-trade cap and the daily cap count the `amount` you ask for.
 
 The request has no price limit for either side, so quote just before you send. To sell a number of shares, use the steps above: `exactShareSell`, which appears in the SDK's types, is a preview that production refuses.
 
@@ -93,7 +93,7 @@ The request has no price limit for either side, so quote just before you send. T
 
 You never need SOL, but each trade costs a small network fee in USDC, on buys and sells alike and with a user key or a partner key. It covers the Solana fee and Kash's fee margin, is normally less than 0.01 USDC, and changes with the network. It is charged on top of the trade's `amount`: a buy of 2 USDC takes a little more than 2 USDC from the balance, and a sell leaves you a little less than its proceeds. A quote does not include it.
 
-Leave at least 0.02 USDC for each trade you plan. A buy for the whole balance can fail, because nothing is left for the fee.
+Leave at least 0.02 USDC for each trade you plan. A buy for the whole balance leaves nothing for the fee. Kash sometimes pays it then, but the trade can also fail, so do not rely on it.
 
 ## `POST /v1/trades/{id}/confirm`
 

@@ -53,7 +53,8 @@ kash deposits --wait --min-amount 10 --profile agent
 kash balance --profile agent
 
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
-# For another withdrawal, use a new file. An agent with no terminal adds --yes.
+# For another withdrawal, use a new file. With no terminal, add --yes, but only after the person has seen
+# the quote (step 3 below) and said yes to its figures. Being asked to withdraw is not that yes.
 PAYOUT_ID="$HOME/.kash-payout-move-money-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 KASH_API_KEY="$KASH_PAYOUT_KEY" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
@@ -63,7 +64,7 @@ If the outcome of the withdrawal is not known, run the command it prints, never 
 
 ## 1. Fund the account
 
-`GET /v1/account` gives the account's deposit address, its Solana wallet. Send USDC on Solana to it from any wallet or exchange. On staging, send devnet USDC.
+`GET /v1/account` gives the account's deposit address, its Solana wallet. Send USDC on Solana to it from any wallet or exchange. On staging, the account takes only [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which you ask ZeroID for: there is no public faucet.
 
 ```bash
 curl -sS "$KASH_API/account" -H "X-API-Key: $KASH_API_KEY"
@@ -106,6 +107,10 @@ Read four things from it:
 - `networks`: the networks this account may withdraw to now.
 
 ## 4. Withdraw
+
+<Warning>
+**If you withdraw for a person, being asked to is not the yes.** Show them the quote first: the amount that leaves, the most the fees can be (`maxNetworkFeeAtomic` plus `maxBridgeCostAtomic`), the least that will arrive, the network and the full address. Send only after a yes to those figures.
+</Warning>
 
 Choose an `Idempotency-Key` for this one withdrawal, such as your own payout id, and store it with the amount and the address **before** you send. If the answer is lost, send the same request with the same key: you get the same withdrawal back, never a second one.
 

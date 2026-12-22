@@ -39,6 +39,16 @@ Rotate the webhook signing secret for the current API key.
 | --- | --- |
 | `-y, --yes` | skip the interactive confirmation (required for `--json` `--quiet`) |
 
+It prints the new secret once, so send it to a private file. An error goes to the same file with `--json`, and is shown here:
+
+```bash
+SECRET_FILE="$HOME/.kash-webhook-secret-new.json"   # a new name for each rotation
+(
+  umask 077
+  kash webhooks rotate-secret --yes --json --quiet > "$SECRET_FILE" || { jq .error "$SECRET_FILE"; exit 1; }
+)
+```
+
 ### `kash webhooks redeliver`
 
 Re-queue a webhook event for delivery.

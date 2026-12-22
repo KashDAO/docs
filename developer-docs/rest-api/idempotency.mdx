@@ -61,6 +61,8 @@ The key alone cannot always stop a second trade. The API holds a key's claim for
 
 So after a timeout, a `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` or a `503`, send the same body with the same `clientRequestId`: the API returns the trade if the first request recorded it, and places it if not. With `curl` or any plain HTTP client, send it yourself on every trade.
 
+Send the repeat promptly. An order left unfinished by a restart may be hours old, and repeating it could place it at a very different price. First look for its `clientRequestId` in `GET /v1/trades`, back to the time you saved it. If it is there, follow that trade. If it is not, repeat it with the same id only if you still want the trade at a new quote. Otherwise wait ten minutes, look again, then treat it as not placed.
+
 Use one `clientRequestId` for each order, save it before you send, and reuse it on every retry of that order. A new id is a new order. If you sent a trade without one and got no answer, wait ten minutes before you treat it as not placed, and look for it with `GET /v1/trades`.
 
 The TypeScript SDK sends an `Idempotency-Key` on every POST automatically, and `trades.create` sends a `clientRequestId` when you pass none: from 0.7.0 your `idempotencyKey` if you pass one, otherwise a new one per call, the same on every retry of that call. Pass your own order id as `clientRequestId` to cover a retry after a restart of your process.
