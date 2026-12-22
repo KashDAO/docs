@@ -41,8 +41,8 @@ If the command is interrupted, run it again with the same options: it resumes wi
 It refuses a profile that already holds an API key or another account, and a run with `KASH_API_KEY` set, whose key would shadow the one sign-up stores; use another `--profile`. If Kash could not create the account, it stops with `CONFLICT`, naming Kash support and the sign-up id; the profile keeps the sign-up id and the secret. Never send the secret to anyone, support included.
 
 ```bash
-kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
-kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent --json
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile <profile>
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile <profile> --json
 ```
 
 With `--json` it prints `{ signupId, status, profile, configFile, accountFile, key: { id, prefix, scopes }, secretStored: true }`.

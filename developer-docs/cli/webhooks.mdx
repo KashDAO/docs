@@ -42,10 +42,13 @@ Rotate the webhook signing secret for the current API key.
 It prints the new secret once, so send it to a private file. An error goes to the same file with `--json`, and is shown here:
 
 ```bash
-SECRET_FILE="$HOME/.kash-webhook-secret-new.json"   # a new name for each rotation
+# For another rotation, use a new file name.
+PROFILE=<profile>
+SECRET_FILE="$HOME/.kash-agents/$PROFILE/webhook-secret-new.json"
 (
   umask 077
-  kash webhooks rotate-secret --yes --json --quiet > "$SECRET_FILE" || { jq .error "$SECRET_FILE"; exit 1; }
+  mkdir -p "$HOME/.kash-agents/$PROFILE"
+  kash webhooks rotate-secret --profile "$PROFILE" --yes --json --quiet > "$SECRET_FILE" || { jq .error "$SECRET_FILE"; exit 1; }
 )
 ```
 

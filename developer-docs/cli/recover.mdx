@@ -29,6 +29,6 @@ Use it when the profile's key is lost. If [`kash account events`](/developer-doc
 At a terminal it asks before revoking anything. Without a terminal, or with `--json` or `--quiet`, it needs `--yes`; otherwise it stops with `INVALID_INPUT` and sends nothing. It prints the profile and the new key's prefix and scopes, never the key; with `--json` it prints `{ signupId, profile, configFile, key: { id, prefix, scopes }, revokedCount }`, and with `--webhook-url` also the new `webhookSecret`, once. If it is interrupted, run it again with the same `--name` and `--scopes`: it finishes the same recovery. Kash keeps the request's record, not the key, for 24 hours, so a recovery left pending for longer starts afresh, which revokes every active key again.
 
 ```bash
-kash recover --name recovered --profile agent
-kash recover --name recovered --profile agent --yes --json
+kash recover --name recovered --profile <profile>
+kash recover --name recovered --profile <profile> --yes --json
 ```

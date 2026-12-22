@@ -9,12 +9,15 @@ Place trades and inspect their status.
 **One client request ID for each order.** Choose it, save it before you send, and use the same one every time you retry that order. A new ID is a new order.
 
 ```bash
-# One file per order. Running this again reuses the same id.
-ORDER_FILE="$HOME/.kash-orders/trade-1"   # a new name for each new order
-mkdir -p "$HOME/.kash-orders"
+# One file per order. Running this again reuses the same id. For a new order, use a new file name.
+PROFILE=<profile>
+ORDER_FILE="$HOME/.kash-agents/$PROFILE/trade-1.id"
+mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
-kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --json
+kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --profile "$PROFILE" --json
 ```
+
+Give each account its own profile and folder: see [More than one account](/developer-docs/cli/overview#more-than-one-account).
 
 If you do not know whether a trade went through, run the same command again with the same ID. Never retry with a new one.
 

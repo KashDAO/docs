@@ -42,22 +42,25 @@ export KASH_PAYOUT_KEY="$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")"   # w
 export KASH_API="https://api-staging.kash.bot/v1"   # production: https://api.kash.bot/v1
 ```
 
-With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"`, and leave out `KASH_PAYOUT_KEY`. In a new shell, set these variables again before you go on.
+With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-agents/<profile>/test-key")"`, and leave out `KASH_PAYOUT_KEY`. In a new shell, set these variables again before you go on.
 
-With the CLI (`@kashdao/cli` 0.5.0 or later), the steps below are:
+With the CLI (`@kashdao/cli` 0.5.0 or later), the steps below are as follows. Give each account its own profile, and pass `--profile` to every command: see [More than one account](/developer-docs/cli/overview#more-than-one-account), which also covers files from an earlier version of these examples.
 
 ```bash
-kash account show --profile agent                      # the deposit address
+PROFILE=<profile>
+# The deposit address.
+kash account show --profile "$PROFILE"
 # Start this before you send the USDC, or pass --since: it counts only deposits recorded after it starts.
-kash deposits --wait --min-amount 10 --profile agent
-kash balance --profile agent
+kash deposits --wait --min-amount 10 --profile "$PROFILE"
+kash balance --profile "$PROFILE"
 
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
 # For another withdrawal, use a new file. With no terminal, add --yes, but only after the person has seen
 # the quote (step 3 below) and said yes to its figures. Being asked to withdraw is not that yes.
-PAYOUT_ID="$HOME/.kash-payout-move-money-1.id"
+PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-move-money-1.id"
+mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-KASH_API_KEY="${KASH_PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
+KASH_API_KEY="${KASH_PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 ```
 
 If the outcome of the withdrawal is not known, run the command it prints, never a new one. Put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.

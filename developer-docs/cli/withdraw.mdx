@@ -50,15 +50,19 @@ With `--idempotency-key`, the run repeats the withdrawal that key made before, o
 **An agent must not pass `--yes` until the person has said yes to the figures. Being asked to withdraw is not that yes.** First read [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/move-money#3-quote-the-withdrawal), which sends nothing. Show the amount that leaves, the most the fees can be, the least that will arrive, the network and the full address, and wait for the answer.
 </Warning>
 
+Give each account its own profile and folder: see [More than one account](/developer-docs/cli/overview#more-than-one-account).
+
 ```bash
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
 # For another withdrawal, use a new file.
-PAYOUT_ID="$HOME/.kash-payout-withdraw-1.id"
+PROFILE=<profile>
+PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-withdraw-1.id"
+mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-kash withdraw 25 --to <solana-address> --idempotency-key "$(cat "$PAYOUT_ID")"
+kash withdraw 25 --to <solana-address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 
 # Another withdrawal, through the bridge, from a script with no terminal, after a yes to its quote.
-PAYOUT_ID="$HOME/.kash-payout-withdraw-2.id"
+PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-withdraw-2.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --yes --json --quiet
+kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE" --yes --json --quiet
 ```

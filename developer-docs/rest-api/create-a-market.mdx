@@ -23,7 +23,7 @@ The examples act for the key's own user. A partner acting for one of its users a
 
 ```bash
 export KASH_API="https://api.kash.bot/v1"
-export KASH_API_KEY="$(cat "$HOME/.kash-live-key")"   # a key with markets:write, in a file only you can read
+export KASH_API_KEY="$(cat "$HOME/.kash-agents/<profile>/live-key")"   # a key with markets:write, in a file only you can read
 ```
 
 Send the key as `X-API-Key` on every request. Never log or commit it.

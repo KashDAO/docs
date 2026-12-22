@@ -20,7 +20,7 @@ In the Kash web app, open **Settings → API Keys** and create a key:
 The key is shown **once**. Save it in a file only you can read, or in your secret store, and load it from there. A key typed in a command stays in your shell history:
 
 ```bash
-export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"   # the file you saved it in
+export KASH_API_KEY="$(cat "$HOME/.kash-agents/<profile>/test-key")"   # the file you saved it in
 export KASH_API="https://api-staging.kash.bot/v1"
 ```
 

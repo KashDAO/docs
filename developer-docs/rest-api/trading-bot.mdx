@@ -31,8 +31,8 @@ A long-running loop that:
 ```bash
 npm i @kashdao/sdk
 # Files only you can read, or your secret store. A value typed in a command stays in your shell history.
-export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"                     # staging key, kash_test_…
-export KASH_WEBHOOK_SECRET="$(cat "$HOME/.kash-test-webhook-secret")"   # shown with the key, for step 6
+export KASH_API_KEY="$(cat "$HOME/.kash-agents/<profile>/test-key")"                     # staging key, kash_test_…
+export KASH_WEBHOOK_SECRET="$(cat "$HOME/.kash-agents/<profile>/test-webhook-secret")"   # shown with the key, for step 6
 ```
 
 ## 2. Construct the client

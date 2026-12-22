@@ -20,6 +20,6 @@ kash balance [options]
 With `--json` it prints the balance resource: `{ usdcAtomic, pendingWithdrawalsAtomic, availableAtomic, observedAt, depositsCheckedAt }`, amounts in USDC atomic units (6 decimals).
 
 ```bash
-kash balance --profile agent
+kash balance --profile <profile>
 kash balance --json | jq -r .availableAtomic
 ```

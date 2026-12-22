@@ -50,21 +50,38 @@ Config lives at `~/.kash/config.json` (written mode 0600) and supports named pro
 
 Environment variables override on-disk config; per-invocation flags (`--base-url`, `--api-version`, `--profile`, `--config`) override both.
 
+### More than one account
+
+Several agents or accounts can share one home folder. Give each account its own profile, and its own folder with the same name for the files your commands save: `~/.kash-agents/<profile>/`. The examples in these docs use that folder. Replace `<profile>` with a name of your own: letters, digits, `_`, `.` and `-`. If the account already has a profile, use that name.
+
+- **Pass `--profile <profile>` to every command that uses an account.** Without it, the CLI uses `KASH_PROFILE`, then the profile last chosen with `kash config use`, `kash setup` or `kash auth set-key --activate`, then `default`. That can be another account.
+- **`KASH_PROFILE` does not cover every command.** In 0.5.0, `kash auth set-key`, `kash auth logout` and `kash config set` ignore it and change the profile last chosen. `kash setup` uses `--profile` or asks for a name. Pass `--profile` to these commands.
+- **`KASH_API_KEY` and `KASH_BASE_URL` override the profile, even with `--profile`.** Unset them, unless a command needs another key of the same account, as a withdrawal can.
+
+<Warning>
+**Check the files of an earlier version before you order or withdraw.** Earlier versions of these examples saved to fixed names: `~/.kash-orders/`, `~/.kash-payout-*.id`, `~/.kash-payout-key.json` and `~/.kash-agent/`. A new file gets a new id, and a new id is a second order or withdrawal. Find the files this account made. If one belongs to an order or withdrawal that is not finished, or you do not know whether it is, move the file into this account's folder and use it in place of the new one. If you cannot tell which account made a file, do not use it, and settle that before you send anything.
+</Warning>
+
 ### An agent account (no browser)
 
 An agent with no Kash web app account creates its own with `kash signup` (`@kashdao/cli` 0.5.0 or later). It stores the account secret and the first API key on disk, and never prints either:
 
 ```bash
 # Staging. For the live service, use --base-url https://api.kash.bot/v1
-kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
-kash account show --profile agent      # the deposit address to send USDC to
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile <profile>
+# The deposit address to send USDC to.
+kash account show --profile <profile>
 ```
 
 The account secret is kept in the profile's account file, `~/.kash/config.json.accounts/<profile>.json` (mode 0600): no flag, environment variable or `kash config set` takes it. `kash config show` and `kash auth status` say only whether one is stored, and `kash config export` replaces it with `<redacted>` unless you pass `--include-secrets`. Back the file up and keep it private: whoever holds it controls the account, and Kash cannot recover a lost secret. See [`signup`](/developer-docs/cli/signup), [`keys`](/developer-docs/cli/keys), [`recover`](/developer-docs/cli/recover) and the [agent account quick start](/developer-docs/rest-api/agent-quickstart).
 
 ## Common commands
 
+With more than one account, add `--profile "$PROFILE"` to the commands that do not show it. The ones that spend, withdraw or change an account show it.
+
 ```bash
+PROFILE=<profile>
+
 # Markets
 kash markets list --status ACTIVE --limit 10
 kash markets get <market-id>
@@ -74,20 +91,20 @@ kash markets predictions <market-id> --limit 20
 kash quote buy <market-id> --outcome 0 --amount 10
 kash quote sell <market-id> --outcome 0 --tokens 1.5
 
-# Trades. One file per order. Running these again reuses the same id.
-mkdir -p "$HOME/.kash-orders"
-ORDER_FILE="$HOME/.kash-orders/buy-1"    # a new name for each new order
+# Trades. One file per order. Running these again reuses the same id. For a new order, use a new file name.
+mkdir -p "$HOME/.kash-agents/$PROFILE"
+ORDER_FILE="$HOME/.kash-agents/$PROFILE/buy-1.id"
 [ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
-kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --wait
-ORDER_FILE="$HOME/.kash-orders/sell-1"   # a new name for each new order
+kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --profile "$PROFILE" --wait
+ORDER_FILE="$HOME/.kash-agents/$PROFILE/sell-1.id"
 [ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
-kash trade sell <market-id> --outcome 0 --amount 5 --client-request-id "$(cat "$ORDER_FILE")"
-kash trade confirm <trade-id> <confirmation-token>
+kash trade sell <market-id> --outcome 0 --amount 5 --client-request-id "$(cat "$ORDER_FILE")" --profile "$PROFILE"
+kash trade confirm <trade-id> <confirmation-token> --profile "$PROFILE"
 kash trade list --status pending,executing --limit 25
 kash trade status <trade-id> --poll     # poll until terminal state
 
 # Redeem a resolved (or cancelled) market's position
-kash redeem <market-id> --outcome 0
+kash redeem <market-id> --outcome 0 --profile "$PROFILE"
 
 # Portfolio
 kash portfolio show
@@ -99,30 +116,32 @@ kash account events --limit 20
 kash account usage
 
 # Agent accounts: keys and recovery with the account secret (0.5.0 or later)
-kash keys list
-kash recover --name recovered
+kash keys list --profile "$PROFILE"
+kash recover --name recovered --profile "$PROFILE"
 
 # Move money (0.5.0 or later)
 kash balance
 kash deposits --wait --min-amount 25
-PAYOUT_ID="$HOME/.kash-payout-overview-1.id"   # a new name for each new withdrawal
+# For a new withdrawal, use a new file name.
+PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-overview-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 # Quotes, asks to confirm, then waits; needs withdrawals:write
-kash withdraw 25 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")"
+kash withdraw 25 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 kash withdrawals list
 
 # Create a market (preview; needs the markets:write scope and @kashdao/cli 0.4.0 or later)
 # Your own key for each start and each message: with the same key, a repeat is not sent twice
-kash conversations start --idempotency-key snow-start-1
-kash conversations send <conversation-id> "Will it snow in Calgary on 1 December?" --idempotency-key snow-message-1 --wait
+kash conversations start --idempotency-key snow-start-1 --profile "$PROFILE"
+kash conversations send <conversation-id> "Will it snow in Calgary on 1 December?" --idempotency-key snow-message-1 --profile "$PROFILE" --wait
 kash conversations show <conversation-id>   # names the market request it drafted
 kash requests quote <request-id>
-kash requests submit <request-id>           # shows the price and asks you to confirm
+# Shows the price and asks you to confirm.
+kash requests submit <request-id> --profile "$PROFILE"
 kash requests watch <request-id>
 
 # Webhooks
 kash webhooks list --status failed --limit 20
-kash webhooks redeliver <event-id>
+kash webhooks redeliver <event-id> --profile "$PROFILE"
 kash webhooks verify --signature "t=…,v1=…" --body-file payload.json --secret-file secret.txt
 kash webhooks replay payload.json --target http://localhost:3000/webhooks/kash --secret-env KASH_WEBHOOK_SECRET
 
