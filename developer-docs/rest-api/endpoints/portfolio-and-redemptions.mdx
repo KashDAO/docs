@@ -7,6 +7,7 @@ description: 'Read your USDC balance, smart account and positions, and claim set
 | ------ | -------------------------- | ---------------- | ---------------- | --------------- |
 | `GET`  | `/v1/portfolio`            | `portfolio:read` | read             |                 |
 | `GET`  | `/v1/portfolio/positions`  | `portfolio:read` | read             |                 |
+| `GET`  | `/v1/portfolio/claimable`  | `portfolio:read` | read             |                 |
 | `GET`  | `/v1/balance`              | `portfolio:read` | read             |                 |
 | `POST` | `/v1/redemptions`          | `trades:write`   | write            | honoured        |
 
@@ -69,6 +70,27 @@ Every active position, in one response (not paginated).
 Each item: `{ marketId, outcomeIndex, shares, costBasisAtomic, tradeCount, firstTradeAt, lastTradeAt }`. `shares` is an 18-decimal (WAD) integer string; `costBasisAtomic` is atomic USDC.
 
 This route supports conditional requests. Every `200` carries a weak `ETag` and `Cache-Control: private, no-cache`. Send the ETag back as `If-None-Match` and an unchanged position set is answered `304 Not Modified` with no body, before the list is even queried. A `304` still counts toward your rate limit. See [ETags](/developer-docs/rest-api/etags).
+
+## `GET /v1/portfolio/claimable`
+
+Every position the account can claim now with `POST /v1/redemptions`: a winning outcome of a resolved market, or a holding in a cancelled one. Not paginated.
+
+| Query      | Type | Notes |
+| ---------- | ---- | ----- |
+| `marketId` | uuid | Optional filter to one market. |
+
+Response `200`: `{ data: ClaimablePosition[], _meta }`. Each item:
+
+| Field                | Notes |
+| -------------------- | ----- |
+| `marketId`, `outcomeIndex` | What to send to `POST /v1/redemptions`. |
+| `kind`               | `resolved` or `cancelled`. |
+| `shares`             | Outcome tokens the claim redeems, an 18-decimal (WAD) integer string. |
+| `quotedAmountAtomic` | About what the claim pays, in atomic USDC, before the network fee. `null` when it could not be read. |
+| `quoteStatus`        | `quoted` or `unavailable`. |
+| `claimStatus`        | `claimable`; `claim_failed`, when an earlier claim failed and still holds the position (contact Kash support); or `claims_paused`, when claiming is paused (list again later). |
+
+It supports [ETags](/developer-docs/rest-api/etags), like positions.
 
 ## `POST /v1/redemptions`
 

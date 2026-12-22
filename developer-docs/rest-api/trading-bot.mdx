@@ -89,6 +89,8 @@ console.log(trade.id, trade.status, trade.idempotent ? '(replayed)' : '(new)');
 Reuse the **same** `clientRequestId` for a given order on every retry, including after a restart of your bot; generate a **new** one for each distinct order. See [Idempotency](/developer-docs/rest-api/idempotency).
 </Tip>
 
+To sell, send `side: 'sell'` with `amount` set to the USDC you want back: see [Sell](/developer-docs/rest-api/endpoints/trades#sell). Leave a little USDC for the [network fee](/developer-docs/rest-api/endpoints/trades#network-fee), which quotes do not include.
+
 ## 5. Confirm high-value trades
 
 Trades above your key's per-trade threshold return a one-time `confirmation` token instead of executing immediately (the trade sits in `pending_confirmation`). Confirm it within 60 seconds to release execution.

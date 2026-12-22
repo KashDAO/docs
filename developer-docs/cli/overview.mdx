@@ -55,6 +55,7 @@ Environment variables override on-disk config; per-invocation flags (`--base-url
 An agent with no Kash web app account creates its own with `kash signup` (`@kashdao/cli` 0.5.0 or later). It stores the account secret and the first API key on disk, and never prints either:
 
 ```bash
+# Staging. For the live service, use --base-url https://api.kash.bot/v1
 kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
 kash account show --profile agent      # the deposit address to send USDC to
 ```

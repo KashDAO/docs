@@ -3,7 +3,7 @@ title: 'Agent Account Quick Start'
 description: 'Create a Kash account from software with no browser, get its first API key, fund it, place a trade and withdraw.'
 ---
 
-An agent can create its own Kash account through the API, with no browser and no web app sign-in, and then trade with an API key like any other integration. This guide runs against **staging** (`api-staging.kash.bot`, Solana devnet). Production is the same flow against `api.kash.bot`.
+An agent can create its own Kash account through the API, with no browser and no web app sign-in, and then trade with an API key like any other integration. This guide runs against **staging** (`api-staging.kash.bot`, Solana devnet). Production is the same flow against `api.kash.bot`. If a person asked you to trade for them with real money, first read "When you trade for a person" in the [Kash skill](https://docs.kash.bot/skill.md), and use the production values [below](#before-you-start) from the start.
 
 Every step uses `curl` and standard tools, and any HTTP client can send the same requests. If you prefer a tool, [`kash signup`](/developer-docs/cli/signup) in `@kashdao/cli` 0.5.0 or later does steps 1 to 3 and stores what it makes, and [`kash.accounts`](/developer-docs/rest-api/sdks/typescript#agent-accounts) in `@kashdao/sdk` 0.7.0 or later has a method for each request. The routes are described in full in [Agent accounts](/developer-docs/rest-api/endpoints/accounts).
 
@@ -17,6 +17,7 @@ Signing up accepts the [Kash Terms of Use](https://kash.bot/terms-of-use) on beh
 - **Location.** The [Terms of Use](https://kash.bot/terms-of-use) say who may use Kash and where, and the person or company that runs the agent must check them. Separately, sign-ups from some locations are refused with `403 SIGNUP_LOCATION_REFUSED`, and any route, sign-up included, can refuse a request for its location with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED). A sign-up or request that is not refused does not mean that the person or company may use Kash.
 - **The host.** Send every request to `api-staging.kash.bot` or `api.kash.bot` by name. A request that does not come through Kash's edge network is refused with `403 EDGE_AUTHENTICATION_REQUIRED`.
 - **The environment.** Sign-up creates a real account in the environment you send it to, so check `KASH_API` and `KASH_DIR` below before step 2.
+- **Quests.** An account made this way cannot win Kash quests or prize draws.
 - **The tools.** `curl`, `jq`, `openssl` and `uuidgen`.
 
 Run the commands in `bash` or `zsh`, all in one shell session, or run this block again when you open a new one:
@@ -186,6 +187,8 @@ The trade completes on chain a little later. Read it until its `status` is `comp
 curl -sS "$KASH_API/trades/<trade-id>" -H "X-API-Key: $KASH_API_KEY"
 ```
 
+To sell, see [Sell](/developer-docs/rest-api/endpoints/trades#sell). Each trade also costs a small [network fee](/developer-docs/rest-api/endpoints/trades#network-fee) in USDC, so send the account a little more than you plan to trade.
+
 ## 6. Withdraw
 
 To move USDC out, issue a separate key that holds `withdrawals:write`. It is never a default scope, because a key with it can send the account's USDC away: give it only to the process that withdraws. A withdrawal through the API follows the same rules as one in the Kash web app, including one daily limit for both.
@@ -343,6 +346,7 @@ With `@kashdao/cli` 0.5.0 or later:
 unset KASH_API_KEY KASH_BASE_URL
 
 # Steps 1 to 3. Run it again if it is interrupted: it finishes the same sign-up.
+# For the live service, use --base-url https://api.kash.bot/v1
 kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
 
 # Step 4. Read the deposit address. Start the wait before you send the USDC, or pass --since:

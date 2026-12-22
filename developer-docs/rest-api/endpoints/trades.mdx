@@ -42,7 +42,7 @@ Status lifecycle: `pending → validating → executing → completed`, ending i
 | ----------------- | -------- | ----- |
 | `marketId`        | uuid, required | |
 | `outcomeIndex`    | integer, required | Zero-based. |
-| `amount`          | string, required | USDC decimal string matching `^\d+(\.\d{1,6})?$`, on both sides. |
+| `amount`          | string, required | USDC decimal string matching `^\d+(\.\d{1,6})?$`. On a buy, the USDC to spend; on a [sell](#sell), the USDC to receive. The smallest buy is 1 USDC: a smaller one is accepted and then `rejected`. |
 | `side`            | `buy` \| `sell`, required | |
 | `clientRequestId` | string   | 1 to 128 characters from `A-Z a-z 0-9 _ - : .`. See [Idempotency](/developer-docs/rest-api/idempotency). |
 | `metadata`        | object   | Up to 10 string tags. Keys are 1 to 64 characters from `a-z A-Z 0-9 _ - .`; values are at most 500 characters. Echoed on the trade and on every trade webhook. |
@@ -68,6 +68,32 @@ Responses:
 Before anything is written, the request is checked in this order of concern: the market (`404 MARKET_NOT_FOUND`, `409 MARKET_NOT_TRADEABLE`, `400 CHAIN_NOT_SUPPORTED`, `400 OUTCOME_INDEX_INVALID`), the amount (`400 AMOUNT_TOO_LARGE`), your account (`409 SMART_ACCOUNT_NOT_PROVISIONED`, `409 WALLET_DELEGATION_NOT_ENABLED`), the key's per-trade cap (`409 SPENDING_LIMIT_EXCEEDED`), and admission control (`429 TRADE_IN_FLIGHT_LIMIT_EXCEEDED` when the account already has its tier's maximum of unfinished trades, `503 TRADE_ADMISSION_BUSY` while the pipeline works through a backlog; both carry `Retry-After`). A reused `clientRequestId` with a different body is `409 CLIENT_REQUEST_ID_CONFLICT`. API trading can be temporarily unavailable (`503 API_TRADE_PROCESSING_HALTED`, with `Retry-After`).
 
 Some checks run after the trade is accepted. The key's **daily** spending cap, the smart account's USDC balance and other risk rules are evaluated in the pipeline. A trade that fails them moves to `rejected` (with a `trade.rejected` webhook) rather than being refused synchronously.
+
+### Sell
+
+A sell uses the same request with `side: "sell"`. Its `amount` is the **USDC you want to receive**, not a number of shares:
+
+1. Read the position's `shares` from [`GET /v1/portfolio/positions`](/developer-docs/rest-api/endpoints/portfolio-and-redemptions).
+2. Quote them with [`GET /v1/markets/{id}/quote`](/developer-docs/rest-api/endpoints/markets), `action=sell` and `amount` set to the shares to sell, in the same 18-decimal units. `usdcOut` is what they would return, in atomic USDC: `9850000` is 9.85 USDC.
+3. Send the sell with that figure as a decimal:
+
+```bash
+curl -X POST https://api.kash.bot/v1/trades \
+  -H "X-API-Key: $KASH_API_KEY" \
+  -H "X-Kash-Api-Version: 2026-08-19" \
+  -H "Content-Type: application/json" \
+  -d '{ "marketId": "…", "outcomeIndex": 0, "amount": "9.85", "side": "sell", "clientRequestId": "order-55121" }'
+```
+
+When the trade runs, the API sells as many shares as it takes to return that amount at the price then. An amount equal to or above what the whole position is worth sells the whole position. To close a position, ask for the quoted `usdcOut` rounded up to the next cent, then read the positions again: if the price rose in between, a few shares are left. Do not send a much larger figure, because the per-trade cap and the daily cap count the `amount` you ask for.
+
+The request has no price limit for either side, so quote just before you send. To sell a number of shares, use the steps above: `exactShareSell`, which appears in the SDK's types, is a preview that production refuses.
+
+### Network fee
+
+You never need SOL, but each trade costs a small network fee in USDC, on buys and sells alike and with a user key or a partner key. It covers the Solana fee and Kash's fee margin, is normally less than 0.01 USDC, and changes with the network. It is charged on top of the trade's `amount`: a buy of 2 USDC takes a little more than 2 USDC from the balance, and a sell leaves you a little less than its proceeds. A quote does not include it.
+
+Leave at least 0.02 USDC for each trade you plan. A buy for the whole balance can fail, because nothing is left for the fee.
 
 ## `POST /v1/trades/{id}/confirm`
 

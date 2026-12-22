@@ -39,7 +39,7 @@ The rest of the page uses two keys, the account's everyday key and the one that 
 ```bash
 export KASH_API_KEY="$(jq -r '.data.key' "$KASH_DIR/trading-key.json")"      # portfolio:read
 export KASH_PAYOUT_KEY="$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")"   # withdrawals:write
-export KASH_API="https://api-staging.kash.bot/v1"
+export KASH_API="https://api-staging.kash.bot/v1"   # production: https://api.kash.bot/v1
 ```
 
 With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"`, and leave out `KASH_PAYOUT_KEY`.

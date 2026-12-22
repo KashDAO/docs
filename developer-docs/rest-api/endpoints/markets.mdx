@@ -111,6 +111,8 @@ A sell quote carries `tokensIn`, `usdcOut` and `grossRelease` in place of `amoun
 
 Errors: `400 OUTCOME_INDEX_INVALID`, `404 MARKET_NOT_FOUND`, `409 MARKET_NOT_TRADEABLE` (a market cancelled on chain, or a Solana market whose on-chain state is no longer active), `422 MARKET_NOT_QUOTABLE` (the market contract refused to price the request), and `400 CHAIN_NOT_SUPPORTED` for a Solana market when you pin version `2026-04-29`.
 
+A quote does not include the [network fee](/developer-docs/rest-api/endpoints/trades#network-fee), a small USDC charge on top of each trade. Leave a little USDC in the account for it. To turn a sell quote into a trade, see [Sell](/developer-docs/rest-api/endpoints/trades#sell).
+
 A quote is a read, so a market past its freeze deadline can still be quoted. Check `market.tradeable` before you trade.
 
 ## `GET /v1/markets/{id}/predictions`
