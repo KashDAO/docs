@@ -47,7 +47,7 @@ With a key from the Kash web app, load it from a file only you can read, for exa
 With the CLI (`@kashdao/cli` 0.5.0 or later), the steps below are as follows. Give each account its own profile, and pass `--profile` to every command: see [More than one account](/developer-docs/cli/overview#more-than-one-account), which also covers files from an earlier version of these examples.
 
 ```bash
-PROFILE=<profile>
+PROFILE="<profile>"
 # The deposit address.
 kash account show --profile "$PROFILE"
 # Start this before you send the USDC, or pass --since: it counts only deposits recorded after it starts.

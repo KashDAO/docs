@@ -64,7 +64,7 @@ Revoke a key of the account with the account secret, or the profile key (`--self
 The key is printed to standard output, so send it straight to a private file. An agent's session or a CI job can log whatever is printed. With `--json`, an error goes to the same output: here it is shown, and the file gets its final name only when it holds a key.
 
 ```bash
-PROFILE=<profile>
+PROFILE="<profile>"
 KEY_FILE="$HOME/.kash-agents/$PROFILE/ci-key.json"
 [ -s "$KEY_FILE" ] || (
   umask 077

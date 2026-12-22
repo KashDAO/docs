@@ -10,7 +10,7 @@ Re-run a kash command on recoverable failures (rate limits, transient errors).
 
 ```bash
 # One file per order. Running this again reuses the same id. For a new order, use a new file name.
-PROFILE=<profile>
+PROFILE="<profile>"
 ORDER_FILE="$HOME/.kash-agents/$PROFILE/with-retry-1.id"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
@@ -51,7 +51,7 @@ From 0.5.0, every attempt of one run sends the same request: the same `Idempoten
 kash with-retry --max-attempts 5 -- markets list --status ACTIVE --profile <profile> --json
 
 # The order saved at the top of this page. Put --profile after the --, with the command it runs.
-PROFILE=<profile>
+PROFILE="<profile>"
 ORDER_FILE="$HOME/.kash-agents/$PROFILE/with-retry-1.id"
 [ -s "$ORDER_FILE" ] &&
   kash with-retry -- trade buy <marketId> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --profile "$PROFILE" --wait --json --quiet

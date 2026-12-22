@@ -43,7 +43,7 @@ It prints the new secret once, so send it to a private file. An error goes to th
 
 ```bash
 # For another rotation, use a new file name.
-PROFILE=<profile>
+PROFILE="<profile>"
 SECRET_FILE="$HOME/.kash-agents/$PROFILE/webhook-secret-new.json"
 (
   umask 077

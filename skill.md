@@ -135,21 +135,11 @@ kash auth set-key --profile <profile>   # asks for the key; or pipe it in with -
 kash config show --profile <profile>    # the key is not printed
 ```
 
-`<profile>` is a name of your own for the account. Give every command below the same `--profile`: see the start of the workflow.
+See the start of the workflow for `<profile>`.
 
 An agent with no account runs `kash signup` instead (0.5.0 or later): see the workflow below.
 
 In CI, set `KASH_API_KEY` from the secret store. Do not put a key in a command.
-
-```bash
-kash markets list --status ACTIVE --limit 10
-kash quote buy <market-id> --outcome 0 --amount 10
-kash trade status <trade-id> --poll
-kash portfolio show
-kash balance
-kash webhooks list --status failed
-kash explain <error-code>
-```
 
 ### TypeScript SDK
 
@@ -199,9 +189,9 @@ Several agents can share one home folder. Give each account its own CLI profile,
 
 - **Pass `--profile <profile>` to every `kash` command that uses an account.** Without it, the CLI uses `KASH_PROFILE`, then the profile last chosen with `kash config use` or `kash setup`, then `default`. That can be another account.
 - **Do not rely on `KASH_PROFILE` alone.** In CLI 0.5.0, `kash auth set-key`, `kash auth logout` and `kash config set` ignore it, and can change another account's profile.
-- **Unset `KASH_API_KEY` and `KASH_BASE_URL`.** They override the profile, even with `--profile`. Only the withdrawal in step 9 sets `KASH_API_KEY`, for one command.
+- **Unset `KASH_API_KEY` before you run `kash`, except in CI with one account.** It overrides the profile, even with `--profile`, and so does `KASH_BASE_URL`: unset that too. Only the withdrawal in step 9 sets `KASH_API_KEY`, for one command.
 
-**If you used an earlier version of these examples, check its files first.** They had fixed names: `~/.kash-orders/`, `~/.kash-payout-key.json`, `~/.kash-payout-*.id` and `~/.kash-agent/`. A new file gets a new id, and a new id is a second order or a second withdrawal. Before you order or withdraw, find the files this account made. If one belongs to an order or withdrawal that is not finished, or you do not know whether it is, move the file into this account's folder and use it in place of the new one. If you cannot tell which account made a file, do not use it, and settle that before you send anything. If `KASH_DIR` pointed to `~/.kash-agent/staging` or `~/.kash-agent/production`, keep it there: that folder holds the account secret.
+**Before you order or withdraw, look for files from earlier versions of these examples:** `~/.kash-orders/`, `~/.kash-payout-key.json` and `~/.kash-payout-*.id`. A new file gets a new id, and a new id is a second order or withdrawal. If a file belongs to this account and its order or withdrawal is not finished, or you do not know, move it into this account's folder and set `ORDER_FILE`, `PAYOUT_ID` or `KEY_FILE` to it. If you cannot tell which account made a file, do not use it, and settle that before you send anything. Leave `~/.kash-agent/` where it is: it holds an account secret. Keep `KASH_DIR` pointing to it.
 
 ### 1. Get an account and a key
 
@@ -237,7 +227,7 @@ Trade only when `tradeable` is `true`. Read `outcomes` for the choices. A quote 
 ```bash
 # One file per order, saved before it is sent. Running this again sends the same order.
 # For a new order, use a new file name.
-PROFILE=<profile>
+PROFILE="<profile>"
 ORDER_FILE="$HOME/.kash-agents/$PROFILE/buy-1.json"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$ORDER_FILE" ] || jq -n --arg id "$(uuidgen)" \
@@ -272,16 +262,16 @@ From CLI 0.5.0, exit code `3` means the outcome is unknown and `4` that the requ
 On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives. This sells part of a position, so the amount is rounded down. If the price falls before the trade runs, more shares are sold to reach the amount:
 
 ```bash
-PROFILE=<profile>
-# `shares` has 18 decimals: 18500000000000000000 is 18.5
+PROFILE="<profile>"
+# "shares" has 18 decimals: 18500000000000000000 is 18.5
 kash portfolio positions --profile "$PROFILE" --json
-# `usdcOut` is atomic: 9841234 is 9.841234 USDC
+# "usdcOut" is atomic: 9841234 is 9.841234 USDC
 kash quote sell <market-id> --outcome 0 --tokens 18.5 --profile "$PROFILE" --json
 ```
 
 ```bash
 # For a new order, use a new file name.
-PROFILE=<profile>
+PROFILE="<profile>"
 ORDER_FILE="$HOME/.kash-agents/$PROFILE/sell-1.json"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$ORDER_FILE" ] || jq -n --arg id "$(uuidgen)" \
@@ -335,7 +325,7 @@ Redeeming a position again returns the request already made.
 A person whose key was created in the web app withdraws in the web app. With an agent account and the CLI, issue a key that can withdraw, once. This prints an error if it fails, and never the key:
 
 ```bash
-PROFILE=<profile>
+PROFILE="<profile>"
 KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
 [ -s "$KEY_FILE" ] || (
   umask 077
@@ -349,16 +339,17 @@ KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
 Quote first. `kash withdraw --yes` does not stop to ask, and with `--idempotency-key` its own quote never stops the send:
 
 ```bash
-PROFILE=<profile>
+PROFILE="<profile>"
 KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
+PAYOUT_KEY="$(jq -r '.key // empty' "$KEY_FILE")"
 curl -sS "https://api.kash.bot/v1/withdrawals/quote?amountAtomic=5000000&network=solana&address=<address>" \
-  -H "X-API-Key: $(jq -r .key "$KEY_FILE")"
+  -H "X-API-Key: ${PAYOUT_KEY:?no payout key}"
 ```
 
 If `refusal` is not `null`, stop and tell the person. Otherwise show them the amount that leaves, the most the fees can be (`maxNetworkFeeAtomic` plus `maxBridgeCostAtomic`), the least that will arrive (`minimumDeliveredAtomic`), the network and the full address. **Being asked to withdraw is not the yes. Wait for a yes to those figures.** Quote again just before you send, and if a figure has changed, show them and ask again. Only then:
 
 ```bash
-PROFILE=<profile>
+PROFILE="<profile>"
 KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
 # For a new withdrawal, use a new file name.
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-1.id"
@@ -372,7 +363,7 @@ The amount is what leaves the balance; fees come out of it. If you repeat a with
 If you made the key for this one withdrawal, revoke it once the withdrawal is `completed`, `failed` or `cancelled`, unless the person wants to keep it. Do not revoke it earlier: a withdrawal that has not been sent yet then ends `failed`.
 
 ```bash
-PROFILE=<profile>
+PROFILE="<profile>"
 KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
 kash keys revoke "$(jq -r .id "$KEY_FILE")" --profile "$PROFILE" && mv "$KEY_FILE" "$KEY_FILE.revoked"
 ```

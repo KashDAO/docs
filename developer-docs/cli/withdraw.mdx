@@ -55,7 +55,7 @@ Give each account its own profile and folder: see [More than one account](/devel
 ```bash
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
 # For another withdrawal, use a new file.
-PROFILE=<profile>
+PROFILE="<profile>"
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-withdraw-1.id"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
