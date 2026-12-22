@@ -125,6 +125,8 @@ X-Kash-Api-Version: 2026-04-29    # legacy; no Solana support
 
 ### CLI
 
+Some CLI blocks on this page also need `jq`.
+
 ```bash
 npm install -g @kashdao/cli
 kash setup                              # asks for the key and checks it
@@ -252,20 +254,20 @@ From CLI 0.5.0, exit code `3` means the outcome is unknown and `4` that the requ
 
 ### 5. Sell
 
-On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives:
+On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives. This sells part of a position, so the amount is rounded down:
 
 ```bash
 kash portfolio positions --json     # `shares` has 18 decimals: 18500000000000000000 is 18.5
 kash quote sell <market-id> --outcome 0 --tokens 18.5 --json   # `usdcOut` is atomic: 9841234 is 9.841234 USDC
 ORDER_FILE="$HOME/.kash-orders/sell-1.json"   # a new name for each new order
 [ -s "$ORDER_FILE" ] || jq -n --arg id "$(uuidgen)" \
-  '{ clientRequestId: $id, marketId: "<market-id>", outcomeIndex: 0, side: "sell", amount: "9.85" }' > "$ORDER_FILE"
+  '{ clientRequestId: $id, marketId: "<market-id>", outcomeIndex: 0, side: "sell", amount: "9.84" }' > "$ORDER_FILE"
 order() { jq -r ".$1" "$ORDER_FILE"; }
 kash trade sell "$(order marketId)" --outcome "$(order outcomeIndex)" --amount "$(order amount)" \
   --client-request-id "$(order clientRequestId)" --json
 ```
 
-To sell everything the account holds of the outcome, round `usdcOut` up to the next cent, as here, then read the positions again. To sell part, quote only those shares and round down. HTTP requests and the details: https://docs.kash.bot/developer-docs/rest-api/endpoints/trades#sell.
+To sell everything the account holds of the outcome, quote all its shares and round `usdcOut` up to the next cent, then read the positions again. HTTP requests and the details: https://docs.kash.bot/developer-docs/rest-api/endpoints/trades#sell.
 
 ### 6. Confirm a high-value trade
 

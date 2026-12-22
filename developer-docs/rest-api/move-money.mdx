@@ -64,7 +64,7 @@ If the outcome of the withdrawal is not known, run the command it prints, never 
 
 ## 1. Fund the account
 
-`GET /v1/account` gives the account's deposit address, its Solana wallet. Send USDC on Solana to it from any wallet or exchange. On staging, the account takes only [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which you ask ZeroID for: there is no public faucet.
+`GET /v1/account` gives the account's deposit address, its Solana wallet. Send USDC on Solana to it from any wallet or exchange. On staging, the account takes only [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which has no public faucet.
 
 ```bash
 curl -sS "$KASH_API/account" -H "X-API-Key: $KASH_API_KEY"
@@ -105,6 +105,8 @@ Read four things from it:
 - `minimumDeliveredAtomic`: the least that will arrive. **The amount you withdraw is what leaves the balance**; the network fee and, through the bridge, the bridge's cost come out of it.
 - `availableAtomic` and `dailyRemainingAtomic`: what the balance and the daily limit allow now.
 - `networks`: the networks this account may withdraw to now.
+
+`maxNetworkFeeAtomic` is a maximum, and can be as high as 1 USDC (`1000000`). On staging, a 2 USDC withdrawal on Solana cost about 0.0017 USDC.
 
 ## 4. Withdraw
 

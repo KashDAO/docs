@@ -146,7 +146,7 @@ To receive [webhooks](/developer-docs/rest-api/webhooks/overview), add `webhookU
 
 ## 4. Fund the account
 
-Read the account's deposit address with the new key, then send USDC on Solana to it. On staging that is [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which you ask ZeroID for: there is no public faucet.
+Read the account's deposit address with the new key, then send USDC on Solana to it. On staging that is [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which has no public faucet.
 
 ```bash
 export KASH_API_KEY=$(jq -r '.data.key' "$KASH_DIR/trading-key.json")

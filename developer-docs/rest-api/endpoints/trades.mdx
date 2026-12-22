@@ -85,7 +85,7 @@ curl -X POST https://api.kash.bot/v1/trades \
   -d '{ "marketId": "…", "outcomeIndex": 0, "amount": "9.85", "side": "sell", "clientRequestId": "order-55121" }'
 ```
 
-When the trade runs, the API sells as many shares as it takes to return that amount at the price then. An amount equal to or above what the whole position is worth sells everything the account holds of that outcome, whoever bought it. To close a position, ask for the quoted `usdcOut` rounded up to the next cent, then read the positions again: if the price rose in between, a few shares are left. To sell part of it, quote only those shares and round down. Do not send a much larger figure, because the per-trade cap and the daily cap count the `amount` you ask for.
+When the trade runs, the API sells as many shares as it takes to return that amount at the price then. An amount equal to or above what the whole position is worth sells everything the account holds of that outcome, whoever bought it. To close a position, ask for the quoted `usdcOut` rounded up to the next cent, then read the positions again: if the price rose in between, a few shares are left. To sell part of it, quote only those shares and round down. The per-trade cap and the daily cap count the `amount` you ask for.
 
 The request has no price limit for either side, so quote just before you send. To sell a number of shares, use the steps above: `exactShareSell`, which appears in the SDK's types, is a preview that production refuses.
 

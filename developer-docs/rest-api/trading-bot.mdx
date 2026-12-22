@@ -24,7 +24,7 @@ A long-running loop that:
 
 ## 1. Prerequisites
 
-- A Kash account. For staging, sign up in the web app at [staging.kash.bot](https://staging.kash.bot); for production, at [app.kash.bot](https://app.kash.bot). On staging, ask ZeroID for [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc): there is no public faucet. Software can also create its own account with no browser: see the [agent quick start](/developer-docs/rest-api/agent-quickstart).
+- A Kash account. For staging, sign up in the web app at [staging.kash.bot](https://staging.kash.bot); for production, at [app.kash.bot](https://app.kash.bot). Staging trades use [staging test USDC](/developer-docs/rest-api/overview#staging-test-usdc), which has no public faucet. Software can also create its own account with no browser: see the [agent quick start](/developer-docs/rest-api/agent-quickstart).
 - An **API key** with these scopes (see [Authentication](/developer-docs/rest-api/authentication)): `markets:read`, `markets:quote`, `trades:read`, `trades:write`, `portfolio:read`, `webhooks:manage`. Create the key in the web app (**Settings → API Keys**, mode `Test` for staging) and set its webhook URL there. An agent account issues its key with the account secret, and sends `webhookUrl` in that request. The key and its webhook secret are shown once, so save both. A `kash_test_*` key targets staging automatically.
 - Node 22+.
 
