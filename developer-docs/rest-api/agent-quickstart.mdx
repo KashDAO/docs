@@ -122,6 +122,8 @@ The `201` holds the key, `kash_test_…` on staging, once: the last command keep
 **A `200` means an earlier attempt already issued the key.** It gives that key's `id` and `prefix`, never the key itself. If `trading-key.json` holds that key, you are done. If it does not, the answer that carried the key was lost: revoke that key by its `id`, then ask for another. The new request is a new operation, so it needs a new `Idempotency-Key`:
 
 ```bash
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
 KEY_ID=$(jq -r '.data.id' "$KASH_DIR/trading-answer.json")
 
 curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys/$KEY_ID/revoke" \
@@ -154,6 +156,8 @@ export KASH_API_KEY=$(jq -r '.data.key' "$KASH_DIR/trading-key.json")
 curl -sS "$KASH_API/account" -H "X-API-Key: $KASH_API_KEY"
 curl -sS "$KASH_API/balance" -H "X-API-Key: $KASH_API_KEY"
 ```
+
+The later steps use the same `KASH_API_KEY`. In a new shell, run the `export` line again.
 
 `depositAddress` is the account's Solana wallet, and `null` until the wallet is provisioned. `usdcTokenAccount` is that wallet's USDC token account, for tools that ask for one. `operatedBy` is `agent` for an account created this way.
 
@@ -228,6 +232,8 @@ If you withdraw for a person, being asked to is not the yes. Show them the amoun
 Then withdraw 5 USDC. The `Idempotency-Key` is your own id for this one withdrawal, so record it before you send:
 
 ```bash
+KASH_PAYOUT_KEY=$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")
+
 curl -sS -X POST "$KASH_API/withdrawals" \
   -H "X-API-Key: $KASH_PAYOUT_KEY" \
   -H "Content-Type: application/json" \
@@ -257,6 +263,8 @@ curl -sS "$KASH_API/account/keys" -H "X-API-Key: $KASH_API_KEY"
 curl -sS -X DELETE "$KASH_API/auth/api-keys/me" -H "X-API-Key: $KASH_API_KEY" -w '%{http_code}\n'
 
 # Any key of the account, with the secret:
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
 KEY_ID="<the id from GET /v1/account/keys>"
 curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys/$KEY_ID/revoke" \
   -H "Content-Type: application/json" \
@@ -374,7 +382,8 @@ PAYOUTS="$HOME/.kash-payout-key.json"
 # the quote (step 6 above) and said yes to its figures. Being asked to withdraw is not that yes.
 PAYOUT_ID="$HOME/.kash-payout-quickstart-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-KASH_API_KEY="$(jq -r .key "$PAYOUTS")" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
+PAYOUT_KEY="$(jq -r '.key // empty' "$PAYOUTS")"
+KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
 
 # Step 7.
 kash account events --profile agent

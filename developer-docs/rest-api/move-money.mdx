@@ -42,7 +42,7 @@ export KASH_PAYOUT_KEY="$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")"   # w
 export KASH_API="https://api-staging.kash.bot/v1"   # production: https://api.kash.bot/v1
 ```
 
-With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"`, and leave out `KASH_PAYOUT_KEY`.
+With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"`, and leave out `KASH_PAYOUT_KEY`. In a new shell, set these variables again before you go on.
 
 With the CLI (`@kashdao/cli` 0.5.0 or later), the steps below are:
 
@@ -57,7 +57,7 @@ kash balance --profile agent
 # the quote (step 3 below) and said yes to its figures. Being asked to withdraw is not that yes.
 PAYOUT_ID="$HOME/.kash-payout-move-money-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-KASH_API_KEY="$KASH_PAYOUT_KEY" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
+KASH_API_KEY="${KASH_PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
 ```
 
 If the outcome of the withdrawal is not known, run the command it prints, never a new one. Put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.

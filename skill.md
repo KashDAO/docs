@@ -324,6 +324,7 @@ KEY_FILE="$HOME/.kash-payout-key.json"
 Quote first. `kash withdraw --yes` does not stop to ask, and with `--idempotency-key` its own quote never stops the send:
 
 ```bash
+KEY_FILE="$HOME/.kash-payout-key.json"
 curl -sS "https://api.kash.bot/v1/withdrawals/quote?amountAtomic=5000000&network=solana&address=<address>" \
   -H "X-API-Key: $(jq -r .key "$KEY_FILE")"
 ```
@@ -331,9 +332,11 @@ curl -sS "https://api.kash.bot/v1/withdrawals/quote?amountAtomic=5000000&network
 If `refusal` is not `null`, stop and tell the person. Otherwise show them the amount that leaves, the most the fees can be (`maxNetworkFeeAtomic` plus `maxBridgeCostAtomic`), the least that will arrive (`minimumDeliveredAtomic`), the network and the full address. **Being asked to withdraw is not the yes. Wait for a yes to those figures.** Quote again just before you send, and if a figure has changed, show them and ask again. Only then:
 
 ```bash
+KEY_FILE="$HOME/.kash-payout-key.json"
 PAYOUT_ID="$HOME/.kash-payout-1.id"   # a new name for each new withdrawal
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-KASH_API_KEY="$(jq -r .key "$KEY_FILE")" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --yes
+PAYOUT_KEY="$(jq -r '.key // empty' "$KEY_FILE")"
+KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --yes
 ```
 
 The amount is what leaves the balance; fees come out of it. Do not quote again before a repeat with the same key. Over HTTP, and to follow the withdrawal: https://docs.kash.bot/developer-docs/rest-api/move-money.
