@@ -48,7 +48,7 @@ curl "$KASH_API/markets/$MARKET_ID/quote?outcomeIndex=0&action=buy&amount=100000
 
 The quote `amount` is in **atomic units**: USDC with 6 decimals for a buy (`10000000` is 10 USDC), outcome tokens with 18 decimals for a sell. The answer carries `tokensOut`, `effectivePrice` and `impliedProbability`. It does not include the [network fee](/developer-docs/rest-api/endpoints/trades#network-fee), which is charged to the account on top of the trade.
 
-A winning share does not pay a fixed 1 USDC: the [payout](/getting-started/guides/winning#what-a-winning-position-redeems-for) is set when the market resolves, can be above or below 1 USDC, and can change with later trades.
+Kash splits a resolved market's pool between the winning outcome's shares, so a winning share does not pay a fixed 1 USDC: the [payout](/getting-started/guides/winning#what-a-winning-position-redeems-for) is set when the market resolves, can be above or below 1 USDC, and can change with later trades.
 
 ## Place a trade
 

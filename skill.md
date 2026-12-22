@@ -66,7 +66,7 @@ Use this section when a person asks you to trade with their money. The rules abo
 **Keep to the budget and the limit:**
 
 - The smallest buy is 1 USDC. A sell can be smaller.
-- A winning share does not pay a fixed 1 USDC. The payout is set when the market resolves, and later trades can change it. Never give a payout or a gain as fixed.
+- Kash is an automated market maker, not an order book. When a market resolves, its pool is split between the winning outcome's shares in proportion, so a winning share does not pay a fixed 1 USDC. The amount can change with every trade until then. Never give a payout or a gain as fixed.
 - The [network fee](https://docs.kash.bot/developer-docs/rest-api/endpoints/trades#network-fee) comes on top of every buy and sell, and a quote does not include it. It is normally under 0.01 USDC. Allow 0.02 for it on each trade, and count it inside the person's limit and budget unless they say otherwise. So a limit of 1 USDC cannot fit any buy.
 - Before you show the plan, check that the limit and the budget can work. If they cannot, tell the person and ask.
 - Any change to an amount, a market or a plan the person agreed needs a new yes.
