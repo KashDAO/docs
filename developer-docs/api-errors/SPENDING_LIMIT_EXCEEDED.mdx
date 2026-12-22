@@ -23,15 +23,16 @@ Your key's tier sets both limits, and individual keys can be configured with low
 
 - For a per-trade overrun, split the order into smaller trades under the limit.
 - To close a position, [quote](/developer-docs/rest-api/endpoints/markets) the sell first and ask for about the amount it returns.
-- For daily rejections, wait for 00:00 UTC, when the count starts again, or move to a higher tier.
+- For daily rejections, wait for 00:00 UTC, when the count starts again, or ask for the `enterprise` or `mm` tier.
 - Keep your client's sizing logic aware of your key's limits.
 
 ## How to raise the limit
 
 Limits follow your key's tier. See [Rate limits](/developer-docs/rest-api/rate-limits), then:
 
-- **`free` → `developer`**: request it from the info button in the Kash web app → **Feedback**.
 - **`enterprise`** or **`mm`**: ask from the info button in the Kash web app → **Feedback**, or in [Discord](https://discord.com/invite/n9eumqjMPb).
+
+The `developer` tier has a higher request rate, not higher spending limits.
 
 The limits are not punitive. They bound the damage a leaked key or runaway bot can do, and protect market liquidity. When you outgrow your tier, the limit is the signal to upgrade, not something to work around.
 
