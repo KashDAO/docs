@@ -128,15 +128,15 @@ An account id that is unknown, malformed, released or another organisation's is 
 
 ## Restricted countries
 
-Who may use Kash, including the countries and territories it is not available in, is set by Kash's [Terms of Use](https://kash.bot/terms-of-use), section 3 ("Use of services"). Read it there; it is the only list Kash maintains, and it changes there first.
+Who may use Kash, including the countries and territories it is not available in, is set by Kash's [Terms of Use](https://kash.bot/terms-of-use), section 3 ("Use of services"). Read it there; it changes there first.
 
-When the rules restrict a user:
+When the API refuses a user's country:
 
 - A trade is refused before it runs: you receive `trade.rejected` with `errorCode: "sanctioned_country"`.
 - A withdrawal is refused before anything is sent and ends `failed` with `errorCode: "withdrawal_failed"`.
 - Funds already in the account stay there. Contact your Kash contact on Telegram, who resolves each case. If the country was recorded wrongly, correct it with `PATCH` and the account works again.
 
-Screen users against the Terms of Use when they sign up, so a restricted user never receives funds.
+An account, trade or withdrawal that is not refused does not mean that the user may use Kash. Screen users against the Terms of Use when they sign up, so a restricted user never receives funds.
 
 ## Change the destination or country
 
