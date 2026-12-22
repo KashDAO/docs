@@ -25,8 +25,8 @@ Start a conversation to draft a market.
 
 | Flag | Description |
 | --- | --- |
-| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
-| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
 
 ### `kash conversations send`
 
@@ -41,8 +41,8 @@ Send a message to a conversation; `--wait` prints the reply.
 
 | Flag | Description |
 | --- | --- |
-| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
-| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
 | `--wait` | wait for the reply and print it |
 | `--create-market` | ask Kash to turn the conversation into a market now |
 | `--timezone <iana>` | your IANA time zone (e.g. America/Edmonton), to read dates like "next Friday" (default UTC) |

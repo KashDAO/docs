@@ -23,7 +23,7 @@ The examples act for the key's own user. A partner acting for one of its users a
 
 ```bash
 export KASH_API="https://api.kash.bot/v1"
-export KASH_API_KEY="kash_live_…"   # a key with markets:write
+export KASH_API_KEY="$(cat "$HOME/.kash-live-key")"   # a key with markets:write, in a file only you can read
 ```
 
 Send the key as `X-API-Key` on every request. Never log or commit it.
@@ -615,7 +615,7 @@ Send an `Idempotency-Key` with every submit and withdraw, one per attempt you me
 - **The same key with a different body** is refused with `409 IDEMPOTENCY_KEY_CONFLICT`.
 - **A `503 DEPENDENCY_UNAVAILABLE`** usually means nothing was written: a balance or account read failed, or the database was busy. When its `detail` says the database did not confirm whether the submit or withdraw completed, it may still take effect. In both cases retry shortly with the same key: if the first call went through, you get its answer; if not, it runs once.
 
-The SDK keys `submit` and `withdraw` itself, so its own retries never submit twice. Pass your own `idempotencyKey` to cover a retry from another process or after a restart. The CLI takes `--idempotency-key <key>` or `--auto-idempotency-key`. `--auto-idempotency-key` makes a new key on every run, so save and reuse your own with `--idempotency-key` when you retry.
+The SDK keys `submit` and `withdraw` itself, so its own retries never submit twice. Pass your own `idempotencyKey` to cover a retry from another process or after a restart. The CLI makes a new key on every run, so save and reuse your own with `--idempotency-key` when you retry. From 0.5.0 it also prints the command that repeats the same request before it sends.
 
 ## For partners
 

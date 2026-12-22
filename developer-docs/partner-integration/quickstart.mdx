@@ -7,7 +7,7 @@ This walks through one user's journey on staging, first with `curl` and then wit
 
 ```bash
 export KASH_API=https://api-staging.kash.bot/v1
-export KASH_PARTNER_KEY=kash_test_...   # from your secret store
+export KASH_PARTNER_KEY="$(cat "$HOME/.kash-partner-test-key")"   # a file only you can read, or your secret store
 ```
 
 ## 1. Create the user's account

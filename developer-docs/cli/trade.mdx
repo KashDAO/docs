@@ -5,6 +5,22 @@ description: 'Place trades and inspect their status.'
 
 Place trades and inspect their status.
 
+<Warning>
+**One client request ID for each order.** Choose it, save it before you send, and use the same one every time you retry that order. A new ID is a new order.
+
+```bash
+# One file per order. Running this again reuses the same id.
+ORDER_FILE="$HOME/.kash-orders/trade-1"   # a new name for each new order
+mkdir -p "$HOME/.kash-orders"
+[ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
+kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --json
+```
+
+If you do not know whether a trade went through, run the same command again with the same ID. Never retry with a new one.
+
+If you sent the trade without an ID of your own and got no answer, wait ten minutes before you treat it as not placed, and look for it with `kash trade list`.
+</Warning>
+
 > Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash trade <subcommand> --help`. This page is the structured reference.
 
 ## Usage
@@ -27,14 +43,14 @@ Buy outcome tokens for a market.
 
 | Flag | Description |
 | --- | --- |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
+| `--client-request-id <id>` | your own id for this order: with the same id it is placed once, however often it is sent (default: a new id, printed before the order is sent) |
 | `-o, --outcome <index>` | outcome index (0-based) |
 | `-a, --amount <usdc>` | USDC amount as a decimal (max 6 fractional digits) |
 | `--wait` | block until the trade reaches a terminal state |
 | `--wait-timeout-ms, --timeout <ms>` | wait timeout in milliseconds (default 60000) — distinct from the global `--timeout-ms` (per-HTTP-request) |
 | `--poll-interval-ms, --poll-interval <ms>` | wait poll interval in milliseconds (default 2000) |
-| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
-| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
-| `--client-request-id <id>` | sets the body-level clientRequestId for replay safety |
 | `--dry-run` | preview the request without sending — emits the would-be body and resolved headers |
 
 ### `kash trade sell`
@@ -49,14 +65,14 @@ Sell outcome tokens back to the market.
 
 | Flag | Description |
 | --- | --- |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
+| `--client-request-id <id>` | your own id for this order: with the same id it is placed once, however often it is sent (default: a new id, printed before the order is sent) |
 | `-o, --outcome <index>` | outcome index (0-based) |
 | `-a, --amount <usdc>` | target USDC to receive (decimal, max 6 fractional digits) — NOT tokens-in. Use `kash quote sell --tokens <n>` if you have a tokens-in figure and want a USDC quote first. |
 | `--wait` | block until the trade reaches a terminal state |
 | `--wait-timeout-ms, --timeout <ms>` | wait timeout in milliseconds (default 60000) — distinct from the global `--timeout-ms` (per-HTTP-request) |
 | `--poll-interval-ms, --poll-interval <ms>` | wait poll interval in milliseconds (default 2000) |
-| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
-| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
-| `--client-request-id <id>` | sets the body-level clientRequestId for replay safety |
 | `--dry-run` | preview the request without sending — emits the would-be body and resolved headers |
 
 ### `kash trade status`
@@ -103,4 +119,6 @@ Confirm a high-value trade using its one-time token.
 
 | Flag | Description |
 | --- | --- |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
 | `--token-stdin` | read the confirmation token from stdin |

@@ -1,0 +1,25 @@
+---
+title: 'balance'
+description: "Show the account's USDC: on chain, held by pending withdrawals, and available."
+---
+
+Show the account's USDC: on chain, held by pending withdrawals, and available.
+
+Requires `@kashdao/cli` 0.5.0 or later, and a key with the `portfolio:read` scope.
+
+> Generated from `kash docs --json`. Run `kash balance --help` for full usage and examples.
+
+## Usage
+
+```bash
+kash balance [options]
+```
+
+`kash balance` reads [`GET /v1/balance`](/developer-docs/rest-api/endpoints/portfolio-and-redemptions) with the profile's API key. It prints the USDC on chain, the amount held by withdrawals that are not final yet, what is available to trade or withdraw, when the balance was read, and when the account was last checked for new deposits.
+
+With `--json` it prints the balance resource: `{ usdcAtomic, pendingWithdrawalsAtomic, availableAtomic, observedAt, depositsCheckedAt }`, amounts in USDC atomic units (6 decimals).
+
+```bash
+kash balance --profile agent
+kash balance --json | jq -r .availableAtomic
+```

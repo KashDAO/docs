@@ -5,7 +5,7 @@ description: 'Create a Kash account from software with no browser, get its first
 
 An agent can create its own Kash account through the API, with no browser and no web app sign-in, and then trade with an API key like any other integration. This guide runs against **staging** (`api-staging.kash.bot`, Solana devnet). Production is the same flow against `api.kash.bot`.
 
-Every step uses `curl` and standard tools, and any HTTP client can send the same requests. The routes are described in full in [Agent accounts](/developer-docs/rest-api/endpoints/accounts).
+Every step uses `curl` and standard tools, and any HTTP client can send the same requests. If you prefer a tool, [`kash signup`](/developer-docs/cli/signup) in `@kashdao/cli` 0.5.0 or later does steps 1 to 3 and stores what it makes, and [`kash.accounts`](/developer-docs/rest-api/sdks/typescript#agent-accounts) in `@kashdao/sdk` 0.7.0 or later has a method for each request. The routes are described in full in [Agent accounts](/developer-docs/rest-api/endpoints/accounts).
 
 ## Before you start
 
@@ -333,6 +333,43 @@ Every key issued or recovered with the secret, every rotation and every withdraw
 ## 8. If Kash suspends the account
 
 Kash can suspend an account's API access, for example while a security concern is investigated. Suspension revokes every active key, stops any withdrawal not yet sent, and issuing or recovering a key is then refused with [`403 ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED). An agent account has no other way in, so it stops trading until Kash restores access. The funds stay in the account. Retrying does not help: contact Kash support with the sign-up id. Once access is restored, the earlier keys stay revoked and the agent issues new ones with the secret.
+
+## The same steps with the CLI
+
+With `@kashdao/cli` 0.5.0 or later:
+
+```bash
+# A key or URL left from the curl steps would override the profile.
+unset KASH_API_KEY KASH_BASE_URL
+
+# Steps 1 to 3. Run it again if it is interrupted: it finishes the same sign-up.
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
+
+# Step 4. Read the deposit address. Start the wait before you send the USDC, or pass --since:
+# it counts only deposits recorded after it starts.
+kash account show --profile agent
+kash deposits --wait --min-amount 1 --profile agent
+
+# Step 5. One id for each order. Running this again reuses the same id.
+kash trade buy <market-id> --outcome 0 --amount 1 --client-request-id agent-quickstart-order-1 --wait --profile agent
+
+# Step 6. The profile's own key cannot withdraw. Issue one that can, once, into a private file.
+umask 077
+PAYOUTS="$HOME/.kash-payouts-key.json"
+[ -s "$PAYOUTS" ] || { kash keys create --name payouts --scopes portfolio:read,withdrawals:write --profile agent --json > "$PAYOUTS.answer" && mv "$PAYOUTS.answer" "$PAYOUTS"; }
+
+# One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
+# For another withdrawal, use a new file. An agent with no terminal adds --yes.
+PAYOUT_ID="$HOME/.kash-payout-quickstart-1.id"
+[ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+KASH_API_KEY="$(jq -r .key "$PAYOUTS")" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
+
+# Step 7.
+kash account events --profile agent
+kash keys list --profile agent
+```
+
+The CLI keeps the account secret and the first key in private files and prints neither. If the outcome of a trade or a withdrawal is not known, run the command it prints, never a new one: see [exit codes](/developer-docs/cli/overview#exit-codes). For a withdrawal, put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.
 
 ## If something goes wrong
 

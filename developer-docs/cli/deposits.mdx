@@ -1,0 +1,37 @@
+---
+title: 'deposits'
+description: "List the account's direct USDC deposits on Solana, or wait for one."
+---
+
+List the account's direct USDC deposits on Solana, or wait for one.
+
+Requires `@kashdao/cli` 0.5.0 or later, and a user key with the `portfolio:read` scope.
+
+> Generated from `kash docs --json`. Run `kash deposits --help` for full usage and examples.
+
+## Usage
+
+```bash
+kash deposits [options]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `-w, --wait` | wait until deposits of at least `--min-amount` have arrived |
+| `--min-amount <usdc>` | with `--wait`: the USDC to wait for, as a decimal (default: any) |
+| `--since <iso>` | only deposits recorded at or after this instant (with `--wait`, default: now) |
+| `--timeout <seconds>` | with `--wait`: how long to wait (default 900) |
+| `-l, --limit <n>` | page size (1-50, default 20) |
+| `-c, --cursor <cursor>` | pagination cursor |
+
+Fund the account by sending USDC on Solana to its deposit address ([`kash account show`](/developer-docs/cli/account)). Card and bank deposits are in the Kash web app and are not listed.
+
+With `--wait` it reads the balance no faster than every 30 seconds, until the deposits recorded since the command started add up to `--min-amount`. `--min-amount` and `--timeout` apply only with `--wait`. See [Move money](/developer-docs/rest-api/move-money).
+
+```bash
+kash deposits
+kash deposits --wait --min-amount 25
+kash deposits --wait --json --quiet | jq -r .totalAtomic
+```

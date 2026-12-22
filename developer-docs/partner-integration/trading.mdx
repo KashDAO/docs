@@ -87,7 +87,7 @@ What is different for a partner key:
 
 ### With the SDK
 
-With `@kashdao/sdk` 0.4.0, pass the user's `accountId` as `account` on the trade; the SDK sends it as the `Kash-Account` header and adds an `Idempotency-Key` to every `POST`. `trades.create` also sends a `clientRequestId` when you pass none, but that one covers only the retries of that one call: pass your order id to cover a retry after a restart.
+With `@kashdao/sdk` 0.4.0 or later, pass the user's `accountId` as `account` on the trade; the SDK sends it as the `Kash-Account` header and adds an `Idempotency-Key` to every `POST`. `trades.create` also sends a `clientRequestId` when you pass none, but that one covers only the retries of that one call: pass your order id to cover a retry after a restart.
 
 ```ts
 import { KashClient } from '@kashdao/sdk';

@@ -5,6 +5,8 @@ description: 'Inspect and edit ~/.kash/config.json (multi-profile).'
 
 Inspect and edit ~/.kash/config.json (multi-profile).
 
+An agent account made by [`kash signup`](/developer-docs/cli/signup) (`@kashdao/cli` 0.5.0 or later) keeps its secret in its own file beside the config file, `~/.kash/config.json.accounts/<profile>.json` (mode 0600). `kash config reset`, `kash config remove` and a `kash config import` that would drop or change a stored secret refuse unless you pass `--yes` or answer yes at the terminal: a lost secret cannot be recovered, and the account is lost with it.
+
 > Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash config <subcommand> --help`. This page is the structured reference.
 
 ## Usage
@@ -59,26 +61,32 @@ Delete a named profile from the config file.
 
 - `profile`: profile name to remove
 
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `-y, --yes` | delete the profile even if it holds an agent account secret |
+
 ### `kash config reset`
 
-Delete ~/.kash/config.json.
+Delete ~/.kash/config.json and the agent accounts beside it.
 
 **Options**
 
 | Flag | Description |
 | --- | --- |
-| `-y, --yes` | skip the interactive confirmation |
+| `-y, --yes` | skip the confirmation (required to delete an agent account secret) |
 
 ### `kash config export`
 
-Dump the entire multi-profile config (API keys redacted by default).
+Dump the entire multi-profile config (secrets redacted by default).
 
 **Options**
 
 | Flag | Description |
 | --- | --- |
 | `-o, --out <path>` | write to a file instead of stdout (mode 0600) |
-| `--include-secrets` | include raw API keys in the export (round-trippable) |
+| `--include-secrets` | include raw API keys and account secrets in the export (round-trippable) |
 
 ### `kash config import`
 
@@ -94,3 +102,4 @@ Merge a `kash config export` bundle into the local config (mode 0600).
 | --- | --- |
 | `--no-overwrite` | skip profiles whose name already exists locally |
 | `--dry-run` | preview the merge without writing to disk |
+| `-y, --yes` | overwrite a profile even if that deletes its agent account secret |

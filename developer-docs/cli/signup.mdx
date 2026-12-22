@@ -1,0 +1,48 @@
+---
+title: 'signup'
+description: 'Create an agent account and store its account secret and first API key in the profile.'
+---
+
+Create an agent account and store its account secret and first API key in the profile.
+
+Requires `@kashdao/cli` 0.5.0 or later. For the whole flow, from sign-up to a first trade, see the [agent account quick start](/developer-docs/rest-api/agent-quickstart).
+
+> Generated from `kash docs --json`. Run `kash signup --help` for full usage and examples.
+
+## Usage
+
+```bash
+kash signup [options]
+```
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--accept-terms <YYYY-MM-DD>` | the Kash Terms of Use version your operator accepts (https://kash.bot/terms-of-use); required |
+| `--name <label>` | a label for the account, 1 to 80 characters |
+| `--key-name <name>` | a label for the first API key (default "kash-cli") |
+| `--scopes <a,b>` | scopes of the first key, comma-separated (default: the agent scopes) |
+
+Sign-up creates a real account, so it needs an explicit API host: pass `--base-url` (or set `KASH_BASE_URL`) to `https://api-staging.kash.bot/v1` or `https://api.kash.bot/v1`. Without one it refuses and sends nothing.
+
+`--accept-terms` accepts the [Kash Terms of Use](https://kash.bot/terms-of-use) on behalf of the person or company that runs the agent. The current version is `2025-06-01`. If Kash answers that the version is not current, the command prints the current version and stops without retrying. On a first run that sent nothing else it forgets the secret; on a resumed run it keeps the secret and the pending sign-up, because the earlier request may already have created the account, and says which `--accept-terms` to re-run with.
+
+What it does, in order:
+
+1. Generates the account secret and an `Idempotency-Key`, and writes both to the profile's account file, `~/.kash/config.json.accounts/<profile>.json` (mode 0600), before it sends anything.
+2. Signs up and stores the sign-up id.
+3. Waits while the account is created, usually within a minute and for up to 2 minutes, then issues the first key and stores it as the profile's API key. The key request's own `Idempotency-Key` is written to the profile before it is sent, too.
+
+It prints the sign-up id, the profile, the config file, the account file, the key's prefix and its scopes. It never prints the key or the account secret. Whoever holds the account file controls the account, so back it up and keep it private. `kash config show` and `kash auth status` report the secret only as stored or not.
+
+If the command is interrupted, run it again with the same options: it resumes with the stored secret and `Idempotency-Key` and returns the same account. If the first key was issued but not stored, the re-run revokes that key and issues another. Kash keeps the key request's record, not the key, for 24 hours, so a key request left pending for more than 23 hours is not resumed: the command stops with `CONFLICT` and asks you to check `kash keys list`, revoke any key nobody holds with `kash keys revoke`, or run `kash recover`. A re-run with other options than the interrupted one is refused, and nothing is sent.
+
+It refuses a profile that already holds an API key or another account, and a run with `KASH_API_KEY` set, whose key would shadow the one sign-up stores; use another `--profile`. If Kash could not create the account, it stops with `CONFLICT`, naming Kash support and the sign-up id; the profile keeps the sign-up id and the secret. Never send the secret to anyone, support included.
+
+```bash
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent --json
+```
+
+With `--json` it prints `{ signupId, status, profile, configFile, accountFile, key: { id, prefix, scopes }, secretStored: true }`.

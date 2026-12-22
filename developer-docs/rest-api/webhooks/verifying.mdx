@@ -66,7 +66,7 @@ app.post('/webhooks/kash',
 `kash.webhooks.verifySignature(body, header, secret)` returns `{ valid, reason }` without parsing. `kash.webhooks.constructEvent(body, header, secret)` runs the same check, then parses the body into a typed event.
 
 <Warning>
-In `@kashdao/sdk` up to 0.6.0, `constructEvent` throws `KashValidationError` for the genuine `withdrawal.*` events a user key receives. With a user key, use `verifySignature` and parse the body yourself, as above: see [Account events](/developer-docs/rest-api/webhooks/overview#account-events-user-keys).
+In `@kashdao/sdk` up to 0.6.0, `constructEvent` throws `KashValidationError` for the genuine `withdrawal.*` events a user key receives. With a user key, use `verifySignature` and parse the body yourself, as above, or upgrade to 0.7.0, which accepts them: see [Account events](/developer-docs/rest-api/webhooks/overview#account-events-user-keys).
 </Warning>
 
 ### TypeScript / Node.js (no SDK)
@@ -218,9 +218,10 @@ The CLI can sign a payload the same way the API does (`t=<unix-ms>,v1=<hex>`) an
 
 ```bash
 kash webhooks replay payload.json \
-  --target http://localhost:3000/webhooks/kash \
-  --secret $KASH_WEBHOOK_SECRET
+  --target http://localhost:3000/webhooks/kash
 ```
+
+The command signs with the secret in `KASH_WEBHOOK_SECRET`, or in a file you name with `--secret-file`.
 
 This POSTs your captured (or hand-written) event body, signed, to your endpoint so you can test your handler's signature path before going live. Pass `--timestamp-ms` to test your freshness check, and use `kash webhooks verify` to check a signature offline.
 

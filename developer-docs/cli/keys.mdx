@@ -1,0 +1,69 @@
+---
+title: 'keys'
+description: 'List, create and revoke the agent account''s API keys.'
+---
+
+List, create and revoke the agent account's API keys.
+
+Requires `@kashdao/cli` 0.5.0 or later. `kash keys create` and `kash keys revoke <keyId>` use the account secret, so they work only in a profile created with [`kash signup`](/developer-docs/cli/signup). Keys for an account created in the Kash web app are made there, under **Settings → API Keys**.
+
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash keys <subcommand> --help`. This page is the structured reference.
+
+## Usage
+
+```bash
+kash keys <subcommand> [options]
+```
+
+## Subcommands
+
+### `kash keys list`
+
+List the account's API keys, newest first (revoked ones included).
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `-l, --limit <n>` | page size (1-100, default 50) |
+| `-c, --cursor <cursor>` | pagination cursor |
+
+### `kash keys create`
+
+Issue an API key with the account secret (agent accounts; shown once).
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--name <name>` | a label for the key, 1 to 80 characters |
+| `--scopes <a,b>` | scopes, comma-separated (default: the agent scopes; `withdrawals:write` only when named) |
+| `--webhook-url <url>` | deliver the key's webhooks to this HTTPS URL (its signing secret is printed once) |
+| `--store` | replace the profile's API key with the new key and print only its prefix |
+
+### `kash keys revoke`
+
+Revoke a key of the account with the account secret, or the profile key (`--self`).
+
+**Arguments**
+
+- `keyId` (optional): the key to revoke, with the account secret (see `kash keys list`)
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `--self` | revoke the key this run sends and remove it from the profile |
+
+`kash keys list` uses the profile's API key. It prints each key's id, name, prefix, scopes, when it was created and last used, and whether it is active or revoked, never a key itself. With `--json` it prints `{ data, pagination, count }`.
+
+`kash keys create` prints the new key once, for handing to another program; with `--json` it prints `{ id, prefix, name, scopes, tier, createdAt, key, stored: false }`. With `--store` it becomes the profile's own key instead and only its prefix is printed (`--json`: the same fields without `key`, and `stored: true`). Without `--scopes` a key holds `markets:read`, `markets:quote`, `portfolio:read`, `trades:read`, `trades:write` and `webhooks:manage`; `--scopes` takes each of the nine scopes a user key may hold at most once, `withdrawals:write` included. With `--webhook-url`, the key's webhooks are delivered to that URL, and the signing secret is printed once (`webhookSecret` with `--json`). An interrupted request must be resumed with the same URL. An account holds at most 5 active keys: past that the command stops with `CONFLICT` and points at `kash keys revoke` and `kash recover`. If it is interrupted, run it again with the same `--name` and `--scopes`: a key the first run was issued but never printed is revoked, and a new one is issued. If two such runs overlap, one gets a key and the other stops with `CONFLICT`. If the output is closed before a new key is read, the command names the key to revoke.
+
+`kash keys revoke` takes a key id or `--self`, exactly one. With a key id it uses the account secret; `--self` revokes the key the run sends, with that key, and removes it from the profile (a key from `KASH_API_KEY` is left for you to unset). A revoked key stops working within 60 seconds. A withdrawal it requested that has not been sent yet is not sent and ends `failed`, so wait for its withdrawals to finish first. With `--json` it prints `{ revoked: true, keyId, self, profileKeyCleared }`.
+
+```bash
+kash keys list --profile agent
+kash keys create --name ci --scopes markets:read,trades:read --profile agent
+kash keys revoke 7e6d5c4b-3a29-4817-a6f5-e4d3c2b1a098 --profile agent
+kash keys revoke --self --profile agent
+```

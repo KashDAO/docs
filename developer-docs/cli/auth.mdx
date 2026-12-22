@@ -21,13 +21,13 @@ Store an API key in ~/.kash/config.json (mode 0600).
 
 **Arguments**
 
-- `key` (optional): API key starting with "kash_" (omit to read from stdin or prompt)
+- `key` (optional): the key itself (avoid: shell history and process lists keep it; leave it out to be asked)
 
 **Options**
 
 | Flag | Description |
 | --- | --- |
-| `--from-stdin` | read the key from stdin (preferred for secret-store integration) |
+| `--from-stdin` | read the key from stdin, for a script or a secret store |
 | `--activate` | also switch the active profile to the one being written (default: leave the active profile unchanged — `kash auth set-key --profile staging` updates 'staging' but doesn't make it active; pass `--activate` or run `kash config use staging` separately) |
 
 ### `kash auth status`

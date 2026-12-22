@@ -85,9 +85,10 @@ The `kash` CLI can sign a payload the same way the API does and POST it to your 
 
 ```bash
 kash webhooks replay payload.json \
-  --target http://localhost:3000/webhooks/kash \
-  --secret "$KASH_WEBHOOK_SECRET"
+  --target http://localhost:3000/webhooks/kash
 ```
+
+The command signs with the secret in `KASH_WEBHOOK_SECRET`, or in a file you name with `--secret-file`.
 
 Use `--timestamp-ms` to test your freshness check, and `kash webhooks verify` to check a signature offline. To trace the trade behind an event, pass its `correlationId` to `kash trace` or `GET /v1/traces/{correlationId}`.
 

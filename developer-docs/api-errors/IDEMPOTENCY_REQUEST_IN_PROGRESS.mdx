@@ -19,7 +19,7 @@ This is the concurrent sibling of [`IDEMPOTENCY_KEY_CONFLICT`](/developer-docs/a
 
 ## How to fix
 
-- **Retry with the same key.** Once the first attempt finishes you receive its response verbatim, with the `Idempotent-Replay: true` header. That is the point of the key. Don't generate a fresh one, which would execute the operation a second time.
+- **Retry with the same key.** Once the first attempt finishes you receive its response verbatim, with the `Idempotent-Replay: true` header. That is the point of the key. For a trade, also send the same `clientRequestId`: the key alone does not prevent a second trade. Don't generate a fresh one, which would execute the operation a second time.
 - Wait for the `Retry-After` header before retrying. On the market conversation and market request writes it is always 1 second. On every other endpoint it is the time left on the first attempt's claim on the key, at most 5 seconds, and it is absent only when the claim could not be read; then back off a second or two. Either way you poll until the original response is replayed. Never retry in a tight loop.
 - Raise your client's request timeout above the endpoint's normal latency so the retry is not racing a request that was always going to succeed.
 - If you genuinely want two independent operations, give them two different keys.

@@ -5,12 +5,28 @@ description: 'Re-run a kash command on recoverable failures (rate limits, transi
 
 Re-run a kash command on recoverable failures (rate limits, transient errors).
 
+<Warning>
+**One client request ID for each order.** Choose it, save it before you send, and use the same one every time you retry that order. A new ID is a new order.
+
+```bash
+# One file per order. Running this again reuses the same id.
+ORDER_FILE="$HOME/.kash-orders/with-retry-1"   # a new name for each new order
+mkdir -p "$HOME/.kash-orders"
+[ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
+kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --json
+```
+
+If you do not know whether a trade went through, run the same command again with the same ID. Never retry with a new one.
+
+If you sent the trade without an ID of your own and got no answer, wait ten minutes before you treat it as not placed, and look for it with `kash trade list`.
+</Warning>
+
 > Generated from `kash docs --json`. Run `kash with-retry --help` for full usage and examples.
 
 ## Usage
 
 ```bash
-kash with-retry <command...> [options]
+kash with-retry [options] -- <command...>
 ```
 
 **Arguments**
@@ -25,3 +41,10 @@ kash with-retry <command...> [options]
 | `--initial-delay-ms <n>` | starting backoff when the envelope has no retryAfterMs (default 1000) |
 | `--max-delay-ms <n>` | cap on the per-attempt wait (default 30000) |
 | `--retry-without-json` | retry even when the inner command did not emit `--json` (no envelope to discriminate terminal from transient — opt in if you trust the inner command failed transiently) |
+
+From 0.5.0, every attempt of one run sends the same request: the same `Idempotency-Key` and, for a trade, the same client request ID. Exit codes `3` (`OUTCOME_UNKNOWN`) and `4` (`ACCEPTED_NOT_FINISHED`) are retried with that same request, and a run that ends on one prints the command that checks or repeats it. See [exit codes](/developer-docs/cli/overview#exit-codes).
+
+```bash
+kash with-retry --max-attempts 5 -- markets list --status ACTIVE --json
+kash with-retry -- trade buy <marketId> --outcome 0 --amount 10 --client-request-id "$(cat "$HOME/.kash-orders/with-retry-1")" --wait --json --quiet
+```

@@ -63,7 +63,7 @@ So after a timeout, a `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` or a `503`, send the
 
 Use one `clientRequestId` for each order, save it before you send, and reuse it on every retry of that order. A new id is a new order. If you sent a trade without one and got no answer, wait ten minutes before you treat it as not placed, and look for it with `GET /v1/trades`.
 
-The TypeScript SDK sends an `Idempotency-Key` on every POST automatically, and `trades.create` sends a `clientRequestId` when you pass none: one per call, the same on every retry of that call. Pass your own order id as `clientRequestId` to cover a retry after a restart of your process.
+The TypeScript SDK sends an `Idempotency-Key` on every POST automatically, and `trades.create` sends a `clientRequestId` when you pass none: from 0.7.0 your `idempotencyKey` if you pass one, otherwise a new one per call, the same on every retry of that call. Pass your own order id as `clientRequestId` to cover a retry after a restart of your process.
 
 ## High-value trades
 

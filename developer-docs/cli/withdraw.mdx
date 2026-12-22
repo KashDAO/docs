@@ -1,0 +1,60 @@
+---
+title: 'withdraw'
+description: "Withdraw the account's USDC to an address (an agent account's key with `withdrawals:write`)."
+---
+
+Withdraw the account's USDC to an address (an agent account's key with `withdrawals:write`).
+
+Requires `@kashdao/cli` 0.5.0 or later, and a user key with the `withdrawals:write` scope. Today only a key issued with an agent account's secret can hold it: see [`kash keys create`](/developer-docs/cli/keys).
+
+> Generated from `kash docs --json`. Run `kash withdraw --help` for full usage and examples.
+
+## Usage
+
+```bash
+kash withdraw <amount> [options]
+```
+
+**Arguments**
+
+- `amount`: USDC to withdraw, as a decimal (e.g. 25 or 12.5): what leaves the balance
+
+## Options
+
+| Flag | Description |
+| --- | --- |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
+| `--to <address>` | the destination address |
+| `--network <network>` | the destination network: solana, or one reached through the bridge |
+| `-y, --yes` | withdraw without asking (required without a terminal, and with `--json` or `--quiet`) |
+| `--no-wait` | return once the withdrawal is accepted, without waiting for it to finish |
+| `--timeout <seconds>` | how long to wait for the withdrawal to finish (default 600) |
+
+The amount is converted to atomic units exactly. The network fee, and through the bridge its cost, come out of it: the quote shows the least that arrives. A withdrawal cannot be cancelled once it is sent.
+
+`kash withdraw` quotes first and, without `--idempotency-key`, stops when the quote names a refusal. At a terminal it asks before sending; without one, or with `--json` or `--quiet`, it needs `--yes`. Then it waits for the withdrawal to finish. A withdrawal that ended without delivering names its `errorCode`, and says when the bridge refunded the USDC.
+
+**If the answer is lost, do not start a new withdrawal.** Before it sends, the command prints its `Idempotency-Key` and the command that repeats the same withdrawal (with `--json`, as one JSON line on stderr).
+
+| Exit code | Meaning | What to do |
+| --- | --- | --- |
+| `3` (`OUTCOME_UNKNOWN`) | The withdrawal may have been made. | Run the command it printed, which repeats the same withdrawal with the same key, or look with `kash withdrawals list`. |
+| `4` (`ACCEPTED_NOT_FINISHED`) | The withdrawal was accepted, and the wait for it ended first. | Read it with `kash withdrawals get <withdrawalId>`. |
+
+To choose the key yourself, so that your own program can repeat the withdrawal after a crash, make one for each withdrawal, save it before you send and pass it with `--idempotency-key`. See [Move money](/developer-docs/rest-api/move-money).
+
+With `--idempotency-key`, the run repeats the withdrawal that key made before, or makes a new one if the key has made none. The quote is then for information only: it shows the most the fees can be and the least that arrives for a new withdrawal, and never stops the send. A repeat keeps the figures of the first. The command waits at most 5 seconds for the quote. With `--json`, `quote` is `null` when there is none, and `quoteUnavailable` says why.
+
+```bash
+# One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
+# For another withdrawal, use a new file.
+PAYOUT_ID="$HOME/.kash-payout-withdraw-1.id"
+[ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+kash withdraw 25 --to <solana-address> --idempotency-key "$(cat "$PAYOUT_ID")"
+
+# Another withdrawal, through the bridge, from a script with no terminal.
+PAYOUT_ID="$HOME/.kash-payout-withdraw-2.id"
+[ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --yes --json --quiet
+```

@@ -59,8 +59,8 @@ Quote a market request, confirm the price, and submit it for review.
 
 | Flag | Description |
 | --- | --- |
-| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
-| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
 | `--launch <mode>` | how the market launches: auto \| kash_and_x \| kash_only (default auto: keeps a launch already chosen, else announces from your X account when one is connected, else Kash only) |
 | `-y, --yes` | submit at the quoted price without asking (required without a terminal, and with `--json` or `--quiet`) |
 
@@ -76,8 +76,8 @@ Withdraw a market request that is not yet approved.
 
 | Flag | Description |
 | --- | --- |
-| `--idempotency-key <key>` | sets the Idempotency-Key HTTP header |
-| `--auto-idempotency-key` | auto-generate an Idempotency-Key (UUID v4) and surface it in the response |
+| `--idempotency-key <key>` | repeat the request an earlier run sent with this key; leave it out for a new request |
+| `--auto-idempotency-key` | accepted for older scripts: a key is always generated |
 
 ### `kash requests watch`
 

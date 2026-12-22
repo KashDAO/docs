@@ -1,9 +1,11 @@
 ---
 title: 'account'
-description: 'Read-only account surfaces (usage telemetry, etc.).'
+description: 'Your account: who operates it, its deposit address, key events and usage.'
 ---
 
-Read-only account surfaces (usage telemetry, etc.).
+Your account: who operates it, its deposit address, key events and usage.
+
+`kash account show` and `kash account events` require `@kashdao/cli` 0.5.0 or later. They take any user key of the account, whatever its scopes.
 
 > Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash account <subcommand> --help`. This page is the structured reference.
 
@@ -15,6 +17,36 @@ kash account <subcommand> [options]
 
 ## Subcommands
 
+### `kash account show`
+
+Show the account: who operates it and its deposit address.
+
+### `kash account events`
+
+List the security events of the account's keys, newest first.
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `-l, --limit <n>` | page size (1-100, default 50) |
+| `-c, --cursor <cursor>` | pagination cursor |
+
 ### `kash account usage`
 
 Show per-key telemetry summary (24h / 7d / 30d windows).
+
+`kash account show` prints the account id, who operates it (`agent` for an account created through the API, `human` for one created in the Kash web app), when it was created, the deposit address to send USDC on Solana to, its USDC token account and the registration country.
+
+`kash account events` lists every change to the account's keys and secret, and every withdrawal a key requested.
+
+```bash
+kash account show
+kash account events --limit 20 --json
+```
+
+### `kash account rotate-secret`
+
+Replace the agent account's secret with a new one and store it in the profile. Requires `@kashdao/cli` 0.5.0 or later and a profile created with [`kash signup`](/developer-docs/cli/signup).
+
+The command makes the new secret and stores it in the account file before it sends the request. It becomes the profile's secret once Kash confirms the change and the new secret has opened the account. If there is any doubt, the command keeps both secrets and says so. If the command is interrupted, run it again: it finishes the same rotation, and until then the other account-secret commands refuse. It prints no secret. Back up the account file again afterwards, because the old secret no longer opens the account. The account's keys keep working: to replace them too, run [`kash recover`](/developer-docs/cli/recover).

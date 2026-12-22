@@ -22,26 +22,23 @@ kash --help
 ## Configure
 
 ```bash
-# Interactive setup: API key, verification, optional shell completion
+# Interactive setup: asks for the API key, checks it, offers shell completion
 kash setup
 
-# Or non-interactively
-kash setup --api-key kash_live_... --yes
+# Or without prompts, with the key already in KASH_API_KEY
+kash setup --yes
 
-# Or set fields one at a time
-kash auth set-key kash_live_...
+# Or set fields one at a time: set-key asks for the key
+kash auth set-key
 kash config set baseUrl https://api.kash.bot/v1
 
 # Read it back
 kash config show
 ```
 
-Config lives at `~/.kash/config.json` (written mode 0600) and supports named profiles (`--profile <name>`, `kash config use <name>`). For CI, use environment variables instead:
+Do not type a key as part of a command: it stays in your shell history, and other users of the machine can see it while the command runs. Let `kash setup` or `kash auth set-key` ask for it, or pipe it from your secret store into `kash auth set-key --from-stdin`.
 
-```bash
-export KASH_API_KEY="kash_live_..."
-export KASH_BASE_URL="https://api.kash.bot/v1"   # optional, this is the default
-```
+Config lives at `~/.kash/config.json` (written mode 0600) and supports named profiles (`--profile <name>`, `kash config use <name>`). For CI, set environment variables instead: `KASH_API_KEY` from your CI's secret store and, if you need another base URL, `KASH_BASE_URL` (the default is `https://api.kash.bot/v1`).
 
 | Variable           | Overrides                                   |
 | ------------------ | ------------------------------------------- |
@@ -52,6 +49,17 @@ export KASH_BASE_URL="https://api.kash.bot/v1"   # optional, this is the default
 | `KASH_CONFIG`      | the config file path                        |
 
 Environment variables override on-disk config; per-invocation flags (`--base-url`, `--api-version`, `--profile`, `--config`) override both.
+
+### An agent account (no browser)
+
+An agent with no Kash web app account creates its own with `kash signup` (`@kashdao/cli` 0.5.0 or later). It stores the account secret and the first API key on disk, and never prints either:
+
+```bash
+kash signup --accept-terms 2025-06-01 --base-url https://api-staging.kash.bot/v1 --profile agent
+kash account show --profile agent      # the deposit address to send USDC to
+```
+
+The account secret is kept in the profile's account file, `~/.kash/config.json.accounts/<profile>.json` (mode 0600): no flag, environment variable or `kash config set` takes it. `kash config show` and `kash auth status` say only whether one is stored, and `kash config export` replaces it with `<redacted>` unless you pass `--include-secrets`. Back the file up and keep it private: whoever holds it controls the account, and Kash cannot recover a lost secret. See [`signup`](/developer-docs/cli/signup), [`keys`](/developer-docs/cli/keys), [`recover`](/developer-docs/cli/recover) and the [agent account quick start](/developer-docs/rest-api/agent-quickstart).
 
 ## Common commands
 
@@ -65,9 +73,14 @@ kash markets predictions <market-id> --limit 20
 kash quote buy <market-id> --outcome 0 --amount 10
 kash quote sell <market-id> --outcome 0 --tokens 1.5
 
-# Trades
-kash trade buy <market-id> --outcome 0 --amount 10 --wait
-kash trade sell <market-id> --outcome 0 --amount 5
+# Trades. One file per order. Running these again reuses the same id.
+mkdir -p "$HOME/.kash-orders"
+ORDER_FILE="$HOME/.kash-orders/buy-1"    # a new name for each new order
+[ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
+kash trade buy <market-id> --outcome 0 --amount 10 --client-request-id "$(cat "$ORDER_FILE")" --wait
+ORDER_FILE="$HOME/.kash-orders/sell-1"   # a new name for each new order
+[ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"
+kash trade sell <market-id> --outcome 0 --amount 5 --client-request-id "$(cat "$ORDER_FILE")"
 kash trade confirm <trade-id> <confirmation-token>
 kash trade list --status pending,executing --limit 25
 kash trade status <trade-id> --poll     # poll until terminal state
@@ -79,12 +92,29 @@ kash redeem <market-id> --outcome 0
 kash portfolio show
 kash portfolio positions
 
-# Account telemetry
+# Account
+kash account show
+kash account events --limit 20
 kash account usage
 
+# Agent accounts: keys and recovery with the account secret (0.5.0 or later)
+kash keys list
+kash keys create --name ci
+kash recover --name recovered
+
+# Move money (0.5.0 or later)
+kash balance
+kash deposits --wait --min-amount 25
+PAYOUT_ID="$HOME/.kash-payout-overview-1.id"   # a new name for each new withdrawal
+[ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+# Quotes, asks to confirm, then waits; needs withdrawals:write
+kash withdraw 25 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")"
+kash withdrawals list
+
 # Create a market (preview; needs the markets:write scope and @kashdao/cli 0.4.0 or later)
-kash conversations start
-kash conversations send <conversation-id> "Will it snow in Calgary on 1 December?" --wait
+# Your own key for each start and each message: with the same key, a repeat is not sent twice
+kash conversations start --idempotency-key snow-start-1
+kash conversations send <conversation-id> "Will it snow in Calgary on 1 December?" --idempotency-key snow-message-1 --wait
 kash conversations show <conversation-id>   # names the market request it drafted
 kash requests quote <request-id>
 kash requests submit <request-id>           # shows the price and asks you to confirm
@@ -138,7 +168,11 @@ On error, `--json` emits a stable envelope instead:
 }
 ```
 
-`suggestion`, `retryAfterMs`, `docsUrl` and `requestId` appear when they apply. `actions` is the agent-friendly recovery path: each `type` is a stable value (`run_command`, `set_env`, `wait_and_retry`, `open_url`, `check_input`), so agents can branch on it without parsing prose.
+`suggestion`, `retryAfterMs`, `docsUrl` and `requestId` appear when they apply. From 0.5.0, `apiCode` appears when the error came from an API answer: the API's own problem code, for example `WITHDRAWALS_HELD` or `DAILY_LIMIT_EXCEEDED`. Run `kash explain <apiCode>` for what it means. An error of a command that sent a write also carries its `idempotencyKey` and, for a trade, its `clientRequestId`.
+
+A `403` that is not a scope problem, such as `LOCATION_REFUSED`, `IP_NOT_ALLOWED`, `ACCOUNT_API_SUSPENDED` or `WITHDRAWAL_EARLY_ACCESS_REQUIRED`, has the CLI code `FORBIDDEN` from 0.5.0 (earlier versions reported `INSUFFICIENT_SCOPE`); `apiCode` names which one.
+
+`actions` is the agent-friendly recovery path: each `type` is a stable value (`run_command`, `set_env`, `wait_and_retry`, `open_url`, `check_input`), so agents can branch on it without parsing prose.
 
 ## Quiet mode
 
@@ -156,13 +190,21 @@ A bare `--quiet` on a list or get command prints nothing to stdout, by design.
 | ---- | ------------------------------------------------------ |
 | `0`  | Success.                                               |
 | `1`  | Generic error (validation, server, network, etc.).     |
-| `2`  | Auth failure (missing or invalid key, missing scope).  |
+| `2`  | Auth failure (missing or invalid key, missing scope), or another `403` refusal. |
+| `3`  | `OUTCOME_UNKNOWN` (0.5.0 or later): a request was sent (a trade, a withdrawal, a redemption or a market request), and whether it was carried out is not known. |
+| `4`  | `ACCEPTED_NOT_FINISHED` (0.5.0 or later): the trade or withdrawal was accepted, and the command stopped waiting for it. |
 
-Rate-limit errors exit `1`. The `recoverable` flag and `retryAfterMs` field tell scripts and agents how to handle them, and [`kash with-retry`](/developer-docs/cli/with-retry) re-runs a command on recoverable failures.
+After a `3` or a `4`, never send the request again as a new one. Run the command the error names, which checks it or repeats the same request.
+
+Rate-limit errors exit `1`. The `recoverable` flag and `retryAfterMs` field tell scripts and agents how to handle them, and [`kash with-retry`](/developer-docs/cli/with-retry) re-runs a command on recoverable failures. For a trade, pass your own `--client-request-id`, the same one on every retry.
+
+If the output is closed early, as in `kash markets list | head`, a command that changes nothing exits `0`. Any other command exits `1`, or `3` once a request that moves money may have been sent.
 
 ## Retry behaviour
 
 The CLI retries transient failures (network errors, 429, 5xx) with exponential backoff and jitter, the same as the TypeScript SDK. The global `--max-retries <n>` flag (0–10) overrides the retry budget for one invocation; `--max-retries 0` disables retries.
+
+These retries happen inside one command. Running a trade command again yourself is a new order unless you pass the same `--client-request-id`: see [`kash trade`](/developer-docs/cli/trade). From 0.5.0, a command that moves money prints its id, and the command that repeats the same request, before it sends.
 
 ## Tab completion
 

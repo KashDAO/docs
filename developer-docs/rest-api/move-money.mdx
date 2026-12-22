@@ -3,7 +3,7 @@ title: 'Move Money'
 description: "Fund your account with USDC on Solana, see deposits arrive, and withdraw to Solana."
 ---
 
-This guide moves USDC in and out of your own Kash account with a user API key. An agent account can do all of it through the API. A key created in the Kash web app can read the balance, deposits and withdrawals but cannot withdraw: withdraw in the web app instead. Every route is described in full in [Withdrawals & deposits](/developer-docs/rest-api/endpoints/withdrawals-and-deposits). The examples run against **staging** (`api-staging.kash.bot`, Solana devnet); production is the same against `api.kash.bot`.
+This guide moves USDC in and out of your own Kash account with a user API key. An agent account can do all of it through the API. A key created in the Kash web app can read the balance, deposits and withdrawals but cannot withdraw: withdraw in the web app instead. Every route is described in full in [Withdrawals & deposits](/developer-docs/rest-api/endpoints/withdrawals-and-deposits). From `@kashdao/cli` 0.5.0, [`kash balance`](/developer-docs/cli/balance), [`kash deposits`](/developer-docs/cli/deposits) and [`kash withdraw`](/developer-docs/cli/withdraw) do the same, as do [`kash.deposits` and `kash.withdrawals`](/developer-docs/rest-api/sdks/typescript#balance-deposits-and-withdrawals) from `@kashdao/sdk` 0.7.0. The examples run against **staging** (`api-staging.kash.bot`, Solana devnet); production is the same against `api.kash.bot`.
 
 <Note>
 Card and bank deposits are made in the Kash web app, and are shown there. Through the API you fund the account by sending USDC on Solana to its deposit address.
@@ -34,13 +34,32 @@ jq -e '.data.key' "$KASH_DIR/payouts-answer.json" > /dev/null &&
 
 This block uses the shell variables and the private `$KASH_DIR` directory of the [agent quick start](/developer-docs/rest-api/agent-quickstart), which also explains a `200` here: an earlier attempt issued the key. If your account was created in the Kash web app, it has no account secret: skip the block, and the withdrawal steps 3 and 4.
 
-The rest of the page uses two keys, the account's everyday key and the one that holds `withdrawals:write`:
+The rest of the page uses two keys, the account's everyday key and the one that holds `withdrawals:write`. The first two lines read them from the files the agent quick start and the block above made:
 
 ```bash
+export KASH_API_KEY="$(jq -r '.data.key' "$KASH_DIR/trading-key.json")"      # portfolio:read
+export KASH_PAYOUT_KEY="$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")"   # withdrawals:write
 export KASH_API="https://api-staging.kash.bot/v1"
-export KASH_API_KEY="<a key with portfolio:read>"
-export KASH_PAYOUT_KEY="<a key with withdrawals:write>"
 ```
+
+With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"`, and leave out `KASH_PAYOUT_KEY`.
+
+With the CLI (`@kashdao/cli` 0.5.0 or later), the steps below are:
+
+```bash
+kash account show --profile agent                      # the deposit address
+# Start this before you send the USDC, or pass --since: it counts only deposits recorded after it starts.
+kash deposits --wait --min-amount 10 --profile agent
+kash balance --profile agent
+
+# One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
+# For another withdrawal, use a new file. An agent with no terminal adds --yes.
+PAYOUT_ID="$HOME/.kash-payout-move-money-1.id"
+[ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+KASH_API_KEY="$KASH_PAYOUT_KEY" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile agent
+```
+
+If the outcome of the withdrawal is not known, run the command it prints, never a new one. Put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.
 
 ## 1. Fund the account
 

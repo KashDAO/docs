@@ -30,8 +30,9 @@ A long-running loop that:
 
 ```bash
 npm i @kashdao/sdk
-export KASH_API_KEY="kash_test_…"        # staging key
-export KASH_WEBHOOK_SECRET="whsec_…"     # shown with the key, for step 6
+# Files only you can read, or your secret store. A value typed in a command stays in your shell history.
+export KASH_API_KEY="$(cat "$HOME/.kash-test-key")"                     # staging key, kash_test_…
+export KASH_WEBHOOK_SECRET="$(cat "$HOME/.kash-test-webhook-secret")"   # shown with the key, for step 6
 ```
 
 ## 2. Construct the client
@@ -134,7 +135,7 @@ app.post('/webhooks/kash', express.raw({ type: 'application/json' }), async (req
 });
 ```
 
-Your key also receives the account's `position.claimable`, `payout.completed`, `withdrawal.*` and `security.event` events. The sample parses the body itself because `constructEvent`, in `@kashdao/sdk` up to 0.6.0, throws on the `withdrawal.*` events a user key receives: see [Account events](/developer-docs/rest-api/webhooks/overview#account-events-user-keys).
+Your key also receives the account's `position.claimable`, `payout.completed`, `withdrawal.*` and `security.event` events. The sample parses the body itself because `constructEvent`, in `@kashdao/sdk` up to 0.6.0, throws on the `withdrawal.*` events a user key receives (0.7.0 accepts them): see [Account events](/developer-docs/rest-api/webhooks/overview#account-events-user-keys).
 
 Prefer webhooks in production. For a script or a quick test, **poll** instead:
 

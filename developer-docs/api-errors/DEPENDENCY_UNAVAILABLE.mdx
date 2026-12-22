@@ -22,7 +22,7 @@ If the database stops answering partway through a write, the write may still com
 
 - For a trade, retry with the same `clientRequestId` and body: the key alone does not prevent a second trade.
 - For any other write that carried an `Idempotency-Key`, retry with the same key. The market conversation endpoints store the key with the write, so a retry returns the original message or conversation if the write completed, and runs it once if it did not.
-- If the request carried no `Idempotency-Key`, a retry may repeat the action, so the `detail` does not advise one. Check first whether the write happened (for a message, read the conversation's messages; for a new conversation, list your conversations), and send an `Idempotency-Key` with every write from then on.
+- If a write other than a trade carried no `Idempotency-Key`, a retry may repeat the action, so the `detail` does not advise one. Check first whether the write happened (for a message, read the conversation's messages; for a new conversation, list your conversations), and send an `Idempotency-Key` with every write from then on.
 
 ## How to fix
 

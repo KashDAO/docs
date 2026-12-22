@@ -27,7 +27,7 @@ A partner key receives account, withdrawal and payout events for its partner acc
 These go to the account's active keys that have a webhook URL, whichever key or screen caused them, so any of the account's processes hears about its money and its keys. A revoked or expired key receives none, with one exception: a `security.event` for a recovery also goes to the keys that recovery revoked. A `security.event` is not sent to the new key it is about. A partner key never receives `security.event`; its versions of the others are on [Partner webhooks](/developer-docs/partner-integration/webhooks).
 
 <Warning>
-**`constructEvent` in `@kashdao/sdk` up to 0.6.0 refuses these `withdrawal.*` events.** It knows only the partner form of them, which carries `accountId` and `externalId`, and throws `KashValidationError` for a delivery that is genuine. Check the signature with `kash.webhooks.verifySignature` and parse the body yourself, as in [the receiver below](#a-minimal-receiver). Do this even if your handler only wants trades: a key with a webhook URL receives these events too.
+**`constructEvent` in `@kashdao/sdk` up to 0.6.0 refuses these `withdrawal.*` events.** It knows only the partner form of them, which carries `accountId` and `externalId`, and throws `KashValidationError` for a delivery that is genuine. Check the signature with `kash.webhooks.verifySignature` and parse the body yourself, as in [the receiver below](#a-minimal-receiver). Do this even if your handler only wants trades: a key with a webhook URL receives these events too. From 0.7.0, `constructEvent` accepts both forms.
 </Warning>
 
 | Event | When |

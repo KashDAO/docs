@@ -1,0 +1,45 @@
+---
+title: 'withdrawals'
+description: "List and read the account's withdrawals."
+---
+
+List and read the account's withdrawals.
+
+Requires `@kashdao/cli` 0.5.0 or later, and a user key with the `portfolio:read` scope.
+
+> Generated from `kash docs --json`. Each command's behaviour is documented in-binary via `kash withdrawals <subcommand> --help`. This page is the structured reference.
+
+## Usage
+
+```bash
+kash withdrawals <subcommand> [options]
+```
+
+## Subcommands
+
+### `kash withdrawals list`
+
+List the account's withdrawals, newest first.
+
+**Options**
+
+| Flag | Description |
+| --- | --- |
+| `-l, --limit <n>` | page size (1-100, default 20) |
+| `-c, --cursor <cursor>` | pagination cursor |
+| `-s, --status <status>` | only this status: pending, processing, confirming, bridging, completed, failed, cancelled |
+
+### `kash withdrawals get`
+
+Show one withdrawal of the account.
+
+**Arguments**
+
+- `withdrawalId`: the withdrawal id (see `kash withdrawals list`)
+
+The list holds every withdrawal of the account, whether it was made in the Kash web app or with one of its keys. See [Withdrawals & deposits](/developer-docs/rest-api/endpoints/withdrawals-and-deposits).
+
+```bash
+kash withdrawals list --status failed
+kash withdrawals get <withdrawal-id> --json
+```
