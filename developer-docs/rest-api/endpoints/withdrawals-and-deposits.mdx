@@ -1,0 +1,272 @@
+---
+title: 'Withdrawals & Deposits'
+description: "Quote and request USDC withdrawals from your own account, list them, and read the direct USDC deposits the account has received."
+---
+
+These routes move and read your own account's USDC with a user API key. Reading works with any user key that holds `portfolio:read`. Withdrawing needs `withdrawals:write`, which today only a key issued with an agent account's secret can hold. A partner key is refused with `403 INSUFFICIENT_SCOPE`; partners use [partner withdrawals](/developer-docs/partner-integration/withdrawals). For a walkthrough, see [Move money](/developer-docs/rest-api/move-money).
+
+| Method | Path | Scope | Rate-limit class | Idempotency-Key |
+| ------ | ---- | ----- | ---------------- | --------------- |
+| `GET`  | `/v1/withdrawals/quote` | `withdrawals:write` | read | |
+| `POST` | `/v1/withdrawals` | `withdrawals:write` | write | required |
+| `GET`  | `/v1/withdrawals` | `portfolio:read` | read | |
+| `GET`  | `/v1/withdrawals/{withdrawalId}` | `portfolio:read` | read | |
+| `GET`  | `/v1/deposits` | `portfolio:read` | read | |
+| `GET`  | `/v1/deposits/{depositId}` | `portfolio:read` | read | |
+
+`withdrawals:write` is never a default scope. Ask for it when you issue the key with the account secret (`scopes` on [`POST /v1/accounts/{signupId}/keys`](/developer-docs/rest-api/endpoints/accounts)). The key screen in the Kash web app does not offer it, so a key created there cannot withdraw: withdraw in the web app instead. A key with it can send the account's USDC to any address the account may withdraw to. Keep it only where it is needed. A key issued with the account secret cannot have an [IP allowlist](/developer-docs/rest-api/authentication#ip-allowlists).
+
+## The withdrawal rules
+
+A withdrawal through the API follows the rules of a withdrawal in the Kash web app for the same account:
+
+- **Networks.** Solana, a direct USDC transfer, is open to every account. Other networks, reached from Solana through the Relay bridge, are in limited early access, and the quote's `networks` lists every network the account may use now. A network the account may not use is refused. Staging does not bridge, so there every network other than Solana is refused.
+- **One daily limit.** Withdrawals in the web app and through the API count against one limit per account, in any rolling 24 hours. The quote's `dailyRemainingAtomic` shows what is left, and a refusal's `detail` states the limit.
+- **Minimums.** At least 1 USDC; at least 2 USDC to a network reached through the bridge.
+- **The amount is the debit.** `amountAtomic` is what leaves the balance. The Solana network fee and, through the bridge, the bridge's cost come out of it, so what arrives is less. The quote gives the most each can cost and the least that will arrive.
+- **Every withdrawal is announced.** Each one requested with a key is listed in the account's [security events](/developer-docs/rest-api/endpoints/account-and-traces) as `withdrawal_requested`, and sends the `withdrawal.submitted` [webhook](/developer-docs/rest-api/webhooks/overview).
+- **A key that loses its rights stops its withdrawals.** If the key is revoked, expires or loses `withdrawals:write`, or Kash suspends the account's API access, before the withdrawal is sent, it is not sent: it ends `failed` and the hold on the balance is released.
+
+## Every route on this page
+
+- **User keys only.** A partner key is refused with `403 INSUFFICIENT_SCOPE`, as is a key without the route's scope. A key with an IP allowlist is refused from any other address with `403 IP_NOT_ALLOWED`.
+- **Refused by location.** A request from a country or region where Kash is not available is refused with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) before the key is read.
+- **`404` until available.** Each route answers `404 ROUTE_NOT_FOUND`, exactly as a route that does not exist, until it is available, and whenever Kash switches it off. If Kash cannot read whether it is on, it answers `503 DEPENDENCY_UNAVAILABLE` and does nothing.
+- **Failures.** A `401` means the key is missing, malformed, unknown, revoked or expired. `429 RATE_LIMIT_EXCEEDED` comes with `Retry-After`. `500 INTERNAL_ERROR` is a fault on Kash's side, and `503 DEPENDENCY_UNAVAILABLE` means something Kash needs could not be read.
+
+## `GET /v1/withdrawals/quote`
+
+What a withdrawal would do now. It runs the same checks as `POST /v1/withdrawals`, writes nothing and holds nothing.
+
+```bash
+curl "https://api.kash.bot/v1/withdrawals/quote?amountAtomic=5000000&network=solana&address=9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" \
+  -H "X-API-Key: $KASH_API_KEY"
+```
+
+| Query | Required | Meaning |
+| ----- | -------- | ------- |
+| `amountAtomic` | yes | The amount to withdraw, in USDC atomic units (6 decimals), as a whole number. |
+| `network` | yes | The destination network: `solana`, or, with early access, another network in the answer's `networks`. |
+| `address` | yes | The destination address on that network, up to 128 characters: a Solana address, or a `0x` address on another network. |
+
+```json
+{
+  "data": {
+    "route": "solana_transfer",
+    "amountAtomic": "5000000",
+    "maxNetworkFeeAtomic": "1000000",
+    "maxBridgeCostAtomic": "0",
+    "minimumDeliveredAtomic": "4000000",
+    "availableAtomic": "25000000",
+    "dailyRemainingAtomic": "2495000000",
+    "networks": ["solana"],
+    "refusal": null
+  },
+  "_meta": { "requestId": "…", "timestamp": "…" }
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `route` | `solana_transfer` for Solana, `relay_bridge` for a network reached through the bridge. |
+| `amountAtomic` | The amount you asked about: what would leave the balance. |
+| `maxNetworkFeeAtomic` | The most the Solana network fee can take out of the amount. |
+| `maxBridgeCostAtomic` | Through the bridge, the most the bridge can take out of the amount; `0` on Solana. |
+| `minimumDeliveredAtomic` | The least that would arrive at the destination. |
+| `availableAtomic` | What the account can withdraw now: its USDC less what its unfinished withdrawals hold. `0` when the account has no wallet yet. |
+| `dailyRemainingAtomic` | What is left of the daily limit now. |
+| `networks` | The networks this account may withdraw to now. |
+| `refusal` | `null` when the withdrawal would be accepted now; otherwise `{ code, detail }`, the refusal `POST /v1/withdrawals` would answer, with the same `code`. |
+
+`maxNetworkFeeAtomic`, `maxBridgeCostAtomic` and `minimumDeliveredAtomic` are `null` when the amount is too small to have them; `refusal` then says why.
+
+A refusal is reported in `refusal`, with a `200`. Only what the withdrawal itself would answer with `503 DEPENDENCY_UNAVAILABLE` or `500 INTERNAL_ERROR` is answered that way by the quote too. A malformed query, or an address that is not valid for the network, is `400 VALIDATION_FAILED`.
+
+A quote is not a promise: the balance, the limit or a network's state can change before you send the withdrawal. It binds nothing, and the withdrawal needs no quote.
+
+## `POST /v1/withdrawals`
+
+Requests a withdrawal. **`Idempotency-Key` is required**: a retry must never become a second withdrawal.
+
+```bash
+curl -X POST "https://api.kash.bot/v1/withdrawals" \
+  -H "X-API-Key: $KASH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: payout-2026-12-19-001" \
+  -d '{
+    "amountAtomic": "5000000",
+    "destination": { "network": "solana", "address": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" }
+  }'
+```
+
+| Field | Required | Meaning |
+| ----- | -------- | ------- |
+| `amountAtomic` | yes | A positive whole number of USDC atomic units, as a string. It is the debit. |
+| `destination.network` | yes | As for the quote. |
+| `destination.address` | yes | The address on that network, up to 128 characters. |
+
+Any other field is refused with `400 VALIDATION_FAILED`. The `Idempotency-Key` header is required: up to 255 letters, digits, `_`, `-`, `:` and `.`.
+
+The answer is `202 Accepted` with the withdrawal in `pending`. It completes later; follow it with `GET /v1/withdrawals/{withdrawalId}` or the [webhooks](/developer-docs/rest-api/webhooks/overview).
+
+```json
+{
+  "data": {
+    "withdrawalId": "0b6e1f7a-2c3d-4e5f-8a9b-0c1d2e3f4a5b",
+    "channel": "user_api",
+    "apiKeyPrefix": "kash_live_Ab12Cd",
+    "amountAtomic": "5000000",
+    "deliveredAmountAtomic": null,
+    "minimumDeliveredAtomic": null,
+    "destination": { "network": "solana", "address": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin" },
+    "route": "solana_transfer",
+    "status": "pending",
+    "transactionHash": null,
+    "destinationTransactionHash": null,
+    "errorCode": null,
+    "errorMessage": null,
+    "createdAt": "2026-12-19T11:00:00.000Z",
+    "completedAt": null,
+    "failedAt": null
+  },
+  "_meta": { "requestId": "…", "timestamp": "…", "idempotent": false }
+}
+```
+
+**Retrying.** Send the same request with the same `Idempotency-Key` and body, at any time: the answer is `200` with the same withdrawal and `_meta.idempotent: true`, and no more money moves. The same key with another amount or destination is refused with `409 IDEMPOTENCY_KEY_CONFLICT`. Keys are scoped to the account. If the answer is `503 DEPENDENCY_UNAVAILABLE` with `Retry-After`, Kash could not tell whether the withdrawal was recorded: retry with the same key and body after that many seconds, and the answer tells you. Do the same if no answer arrives, or a `5xx` that is not from Kash: it does not mean that nothing was sent, and a new key would make a second withdrawal. See [If the answer is lost or unclear](/developer-docs/rest-api/move-money#if-the-answer-is-lost-or-unclear).
+
+### Refusals
+
+A refusal records nothing and moves nothing. The one answer from Kash that may follow a recorded withdrawal is `503 DEPENDENCY_UNAVAILABLE` with `Retry-After` (below). A refused repeat recorded nothing itself, but it does not tell you that the first attempt failed.
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| 400 | `VALIDATION_FAILED` | No `Idempotency-Key`, a malformed body, an amount that is not a positive whole number, or an address that is not valid for the network. |
+| 400 | `IDEMPOTENCY_KEY_FORMAT_INVALID`, `IDEMPOTENCY_KEY_TOO_LONG` | The `Idempotency-Key` holds a character other than letters, digits, `_`, `-`, `:` and `.`, was sent twice, or is longer than 255 characters. |
+| 400 | [`WITHDRAWAL_BELOW_MINIMUM`](/developer-docs/api-errors/WITHDRAWAL_BELOW_MINIMUM) | Under 1 USDC, or under 2 USDC to a network reached through the bridge. The `detail` names the minimum. |
+| 403 | [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE) | The key lacks `withdrawals:write`, or is a partner key. |
+| 403 | [`IP_NOT_ALLOWED`](/developer-docs/api-errors/IP_NOT_ALLOWED) | The key has an IP allowlist and the request came from another address. |
+| 403 | [`WITHDRAWAL_EARLY_ACCESS_REQUIRED`](/developer-docs/api-errors/WITHDRAWAL_EARLY_ACCESS_REQUIRED) | The withdrawal is in limited early access, and this account does not have it. For another network, withdraw on Solana instead; if Solana is refused too, contact Kash support. |
+| 403 | [`ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED) | Kash has suspended the account's API access. |
+| 403 | [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | The request came from a country or region where Kash is not available. |
+| 401 | `API_KEY_REVOKED`, `API_KEY_EXPIRED`, `API_KEY_INVALID` | The key was revoked, expired or no longer exists, checked again while the request ran. A key that lost `withdrawals:write` meanwhile gets `403 INSUFFICIENT_SCOPE`. |
+| 409 | [`INSUFFICIENT_BALANCE`](/developer-docs/api-errors/INSUFFICIENT_BALANCE) | The amount is more than the account can withdraw now (`availableAtomic`). |
+| 409 | [`DAILY_LIMIT_EXCEEDED`](/developer-docs/api-errors/DAILY_LIMIT_EXCEEDED) | The withdrawal would pass the daily limit, counting web app and API withdrawals together. `Retry-After` gives the seconds until the oldest counted withdrawal leaves the 24-hour window. |
+| 409 | [`IDEMPOTENCY_KEY_CONFLICT`](/developer-docs/api-errors/IDEMPOTENCY_KEY_CONFLICT) | The key was used before for another amount or destination. |
+| 409 | [`WITHDRAWAL_WALLET_UNAVAILABLE`](/developer-docs/api-errors/WITHDRAWAL_WALLET_UNAVAILABLE) | The account has no wallet to send from yet. |
+| 422 | [`DESTINATION_NOT_SUPPORTED`](/developer-docs/api-errors/DESTINATION_NOT_SUPPORTED) | The account may not withdraw to this network. |
+| 422 | [`WITHDRAWAL_NETWORK_DISABLED`](/developer-docs/api-errors/WITHDRAWAL_NETWORK_DISABLED) | Withdrawals to this network are paused. |
+| 422 | [`RECIPIENT_NOT_ALLOWED`](/developer-docs/api-errors/RECIPIENT_NOT_ALLOWED) | Kash cannot send to this address. Which check refused it is not disclosed. |
+| 429 | `RATE_LIMIT_EXCEEDED` | The key's write budget is spent. Retry after `Retry-After`. |
+| 500 | `INTERNAL_ERROR` | A fault on Kash's side. If you retry, keep the same `Idempotency-Key` and body. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | Something Kash needs could not be read, or the bridge would cost more than Kash allows for the amount right now. Retry shortly with the same `Idempotency-Key` and body. With `Retry-After`, it is not known whether the withdrawal was recorded: the retry tells you. |
+
+## `GET /v1/withdrawals`
+
+The account's withdrawals, newest first: those requested with any of its keys and those made in the Kash web app.
+
+| Query | Meaning |
+| ----- | ------- |
+| `limit` | Page size, 1 to 100 (default 20). See [Pagination](/developer-docs/rest-api/pagination). |
+| `cursor` | The `pagination.cursor` of the previous page. |
+| `status` | Only withdrawals in this status. |
+
+An unknown query field, a malformed cursor or one from another list is `400 VALIDATION_FAILED`.
+
+The answer is a page of withdrawals: `{ "data": [ … ], "pagination": { "cursor", "hasMore", "limit" }, "_meta": { … } }`.
+
+## `GET /v1/withdrawals/{withdrawalId}`
+
+One withdrawal of the account, as `{ "data": { … }, "_meta": { … } }`. Another account's withdrawal, like one that does not exist, is `404 RESOURCE_NOT_FOUND`.
+
+## The withdrawal
+
+| Field | Meaning |
+| ----- | ------- |
+| `withdrawalId` | The withdrawal's id. |
+| `channel` | `user_api` when a key requested it, `app` when it was made in the Kash web app. |
+| `apiKeyPrefix` | The prefix of the key that requested it; `null` for `app`, and when that key no longer exists. |
+| `amountAtomic` | The amount requested: what left the balance. |
+| `deliveredAmountAtomic` | What the destination was measured to receive, once the transfer is confirmed; `null` before, on failure, and through the bridge. |
+| `minimumDeliveredAtomic` | Through the bridge, the least the bridge guaranteed to deliver, once the withdrawal is handed to it. `null` on Solana, before that, and on failure. |
+| `destination` | `{ network, address }`. |
+| `route` | `solana_transfer` or `relay_bridge`. |
+| `status` | Below. |
+| `transactionHash` | The Solana transaction that sent the USDC, once sent. Through the bridge, the transfer into the bridge. |
+| `destinationTransactionHash` | Through the bridge, the transaction that delivered it on the destination network, once known. On Solana, the same transaction as `transactionHash`, once the withdrawal is completed. |
+| `errorCode` | When it failed or was cancelled: `withdrawal_failed` (Kash did not send it), `bridge_refunded` (the bridge failed and returned the USDC to the account's Solana wallet) or `bridge_failed` (the bridge failed and did not). |
+| `errorMessage` | On failure, a readable reason. |
+| `createdAt`, `completedAt`, `failedAt` | When it was requested, completed or failed. |
+
+| `status` | Meaning |
+| -------- | ------- |
+| `pending` | Accepted and queued. |
+| `processing` | Being sent. |
+| `confirming` | Sent; waiting for Solana to confirm it and, through the bridge, for Relay to deliver on the destination network. |
+| `bridging` | Accepted as a `status` filter. A withdrawal through the bridge reports `confirming` until it has delivered. |
+| `completed` | The USDC reached the destination. |
+| `failed` | The withdrawal ended without delivering. |
+| `cancelled` | Ended before anything was sent. |
+
+A withdrawal is never failed while its transaction can still land: its end is decided from the chain, and through the bridge from Relay's status, never from a timeout.
+
+## `GET /v1/deposits`
+
+The account's direct USDC deposits on Solana, newest first: transfers into the account's wallet from outside Kash. Card and bank deposits are not listed here; they are in the Kash web app. Transfers from Kash itself (rewards, payouts) are not deposits and are not listed.
+
+Before answering, the route checks the account's wallet for new deposits, at most once every 30 seconds per account however many keys and requests ask. A deposit is listed once Solana has finalised it and the account has asked, normally within about 45 seconds of the transfer. [`GET /v1/balance`](/developer-docs/rest-api/endpoints/portfolio-and-redemptions) runs the same check, so polling the balance is enough to have new deposits recorded.
+
+| Query | Meaning |
+| ----- | ------- |
+| `limit` | Page size, 1 to 50 (default 20). See [Pagination](/developer-docs/rest-api/pagination). |
+| `cursor` | The `pagination.cursor` of the previous page. |
+| `since` | Only deposits recorded at or after this time (ISO 8601). |
+
+An unknown query field, a malformed `since` or cursor, or a cursor from another list is `400 VALIDATION_FAILED`.
+
+```json
+{
+  "data": [
+    {
+      "depositId": "5d0c9b8a-7f6e-4d5c-b4a3-2f1e0d9c8b7a",
+      "chain": "solana",
+      "signature": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn5d6K7Ft3fZRSNWfXc1D4vZY2LzaMjQ1M8p6mtJ2LQ3d",
+      "senderAddress": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+      "asset": "USDC",
+      "amountAtomic": "25000000",
+      "blockTime": "2026-12-19T10:58:12.000Z",
+      "detectedAt": "2026-12-19T10:58:40.000Z"
+    }
+  ],
+  "pagination": { "cursor": null, "hasMore": false, "limit": 20 },
+  "_meta": { "requestId": "…", "timestamp": "…", "depositsCheckedAt": "2026-12-19T10:58:40.000Z" }
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `depositId` | The deposit's id. |
+| `chain` | `solana`. |
+| `signature` | The Solana transaction that made the transfer. |
+| `senderAddress` | The wallet the USDC came from. |
+| `asset` | `USDC`. |
+| `amountAtomic` | The amount received, atomic units. |
+| `blockTime` | When the transaction was finalised on chain. |
+| `detectedAt` | When Kash recorded it. |
+
+`_meta.depositsCheckedAt` is when the last check of the account's wallet ended, or `null` if it has not been checked yet. A check can stop partway and still move this time: the part it did not reach is read on a later request, so a deposit can appear after a later `depositsCheckedAt` than its transfer. An empty list is therefore not proof that nothing was sent; if you expect a deposit, ask again shortly. A failed check never fails the answer: the route answers from what is recorded. If the recorded deposits, or the time of the last check, cannot be read, the answer is `503 DEPENDENCY_UNAVAILABLE`, never an empty list.
+
+## `GET /v1/deposits/{depositId}`
+
+One deposit of the account, as recorded; it does not check the wallet. The answer is `{ "data": { … }, "_meta": { … } }`, with the deposit's fields as above. Another account's deposit, like one that does not exist, is `404 RESOURCE_NOT_FOUND`; a `depositId` that is not a UUID is `400 VALIDATION_FAILED`.
+
+## Next
+
+<CardGroup cols={2}>
+  <Card title="Move money" icon="money-bill-transfer" href="/developer-docs/rest-api/move-money">
+    Fund the account, watch deposits arrive and withdraw.
+  </Card>
+  <Card title="Webhooks" icon="bell" href="/developer-docs/rest-api/webhooks/overview">
+    `withdrawal.*` and `security.event` deliveries.
+  </Card>
+</CardGroup>

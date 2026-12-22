@@ -27,7 +27,8 @@ The key authenticated successfully but does not carry the scope the endpoint req
 | `markets:write`    | Every `/v1/market-conversations` and `/v1/market-requests` endpoint, reads included                                                                          |
 | `trades:read`      | `GET /v1/trades`, `GET /v1/trades/:id`, `GET /v1/traces/:correlationId`                                                                                      |
 | `trades:write`     | `POST /v1/trades`, `POST /v1/trades/:id/confirm`, `POST /v1/redemptions`, `POST /v1/markets/:id/disputes`, `POST /v1/revenue-share/claims`                   |
-| `portfolio:read`   | `GET /v1/balance`, `GET /v1/portfolio`, `GET /v1/portfolio/positions`, `GET /v1/portfolio/claimable`, `GET /v1/revenue-share`, `GET /v1/revenue-share/items` |
+| `portfolio:read`   | `GET /v1/balance`, `GET /v1/portfolio`, `GET /v1/portfolio/positions`, `GET /v1/portfolio/claimable`, `GET /v1/revenue-share`, `GET /v1/revenue-share/items`, `GET /v1/withdrawals`, `GET /v1/withdrawals/:id`, `GET /v1/deposits`, `GET /v1/deposits/:id` |
+| `withdrawals:write` | `GET /v1/withdrawals/quote`, `POST /v1/withdrawals`. User keys issued with an agent account's secret only: a key created in the Kash web app cannot have it. |
 | `webhooks:manage`  | `GET /v1/webhooks/events`, `POST /v1/webhooks/events/:eventId/redeliver`, `POST /v1/auth/api-keys/me/webhook-secret/rotate`                                  |
 | `auth:manage`      | `GET /v1/account/usage`                                                                                                                                      |
 | `partner:accounts` | Every `/v1/partner/accounts` endpoint, withdrawals included. Partner keys only.                                                                              |

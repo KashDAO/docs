@@ -3,7 +3,7 @@ title: 'Endpoint Reference'
 description: 'Every endpoint of api.kash.bot/v1, with its scope, rate-limit class and reference page.'
 ---
 
-The API serves the routes below under `https://api.kash.bot/v1`. Every route except the four health and spec routes needs an [API key](/developer-docs/rest-api/authentication) with the scope shown.
+The API serves the routes below under `https://api.kash.bot/v1`. Every route needs an [API key](/developer-docs/rest-api/authentication) with the scope shown, except the four health and spec routes and the agent account routes, which take the account secret.
 
 The **rate-limit class** says which budget a request draws from: `read` routes use a sliding window, `write` routes use a token bucket, and the two are counted separately. See [Rate limits](/developer-docs/rest-api/rate-limits).
 
@@ -58,6 +58,19 @@ Each answers `403 INSUFFICIENT_SCOPE` to a key without `markets:write`, and `503
 | `GET`  | [`/v1/balance`](/developer-docs/rest-api/endpoints/portfolio-and-redemptions) | `portfolio:read` | read |
 | `POST` | [`/v1/redemptions`](/developer-docs/rest-api/endpoints/portfolio-and-redemptions) | `trades:write` | write |
 
+## Withdrawals & deposits (user keys)
+
+| Method | Path | Scope | Class |
+| ------ | ---- | ----- | ----- |
+| `GET`  | [`/v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) | `withdrawals:write` | read |
+| `POST` | [`/v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) | `withdrawals:write` | write |
+| `GET`  | [`/v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) | `portfolio:read` | read |
+| `GET`  | [`/v1/withdrawals/{withdrawalId}`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) | `portfolio:read` | read |
+| `GET`  | [`/v1/deposits`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) | `portfolio:read` | read |
+| `GET`  | [`/v1/deposits/{depositId}`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) | `portfolio:read` | read |
+
+A partner key is refused on these routes with `403 INSUFFICIENT_SCOPE`; partners use the partner withdrawal routes below. See [Move money](/developer-docs/rest-api/move-money).
+
 ## Webhook management
 
 | Method | Path | Scope | Class |
@@ -70,8 +83,26 @@ Each answers `403 INSUFFICIENT_SCOPE` to a key without `markets:write`, and `503
 
 | Method | Path | Scope | Class |
 | ------ | ---- | ----- | ----- |
+| `GET`  | [`/v1/account`](/developer-docs/rest-api/endpoints/account-and-traces) | any user key | read |
+| `GET`  | [`/v1/account/keys`](/developer-docs/rest-api/endpoints/account-and-traces) | any user key | read |
+| `GET`  | [`/v1/account/security-events`](/developer-docs/rest-api/endpoints/account-and-traces) | any user key | read |
+| `DELETE` | [`/v1/auth/api-keys/me`](/developer-docs/rest-api/endpoints/account-and-traces) | any user key | write |
 | `GET`  | [`/v1/account/usage`](/developer-docs/rest-api/endpoints/account-and-traces) | `auth:manage` | read |
 | `GET`  | [`/v1/traces/{correlationId}`](/developer-docs/rest-api/endpoints/account-and-traces) | `trades:read` | read |
+
+**Any user key** means a key of the account with any scopes; a partner key is refused with `403 INSUFFICIENT_SCOPE`.
+
+## Agent accounts (account secret, no key)
+
+| Method | Path | Credential | Class |
+| ------ | ---- | ---------- | ----- |
+| `POST` | [`/v1/accounts`](/developer-docs/rest-api/endpoints/accounts) | none | sign-up |
+| `POST` | [`/v1/accounts/{signupId}/keys`](/developer-docs/rest-api/endpoints/accounts) | account secret | account secret |
+| `POST` | [`/v1/accounts/{signupId}/recover`](/developer-docs/rest-api/endpoints/accounts) | account secret | account secret |
+| `POST` | [`/v1/accounts/{signupId}/keys/{keyId}/revoke`](/developer-docs/rest-api/endpoints/accounts) | account secret | account secret |
+| `POST` | [`/v1/accounts/{signupId}/secret/rotate`](/developer-docs/rest-api/endpoints/accounts) | account secret | account secret |
+
+These routes take no `X-API-Key` and must reach Kash through its edge network. They draw from budgets of their own, counted per client: 3 sign-ups a minute, and 20 account-secret requests a minute. Issue, recover and rotate are also limited to 5 a minute per account. See [Agent account limits](/developer-docs/rest-api/rate-limits#agent-account-limits).
 
 ## Partner accounts (partner keys only)
 

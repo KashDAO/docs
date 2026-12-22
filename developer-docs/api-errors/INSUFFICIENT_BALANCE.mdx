@@ -7,7 +7,7 @@ description: 'HTTP 409: Insufficient balance'
 
 ## When it fires
 
-It fires on two routes.
+It fires on these routes.
 
 **`POST /v1/redemptions`** was called for an outcome your account holds **none** of. The API read the account's on-chain balance of that outcome token and it was zero, so there is nothing to redeem.
 
@@ -16,6 +16,8 @@ It fires on two routes.
 `POST /v1/trades` does not return this code. A trade's USDC balance is checked after the trade is accepted; a trade the account cannot fund ends as `failed` or `rejected`, visible on `GET /v1/trades/{id}` and in trade webhooks.
 
 The rest of this page is about redemptions.
+
+With a user key, [`POST /v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) answers it when the amount is more than the account can withdraw now: its `availableAtomic` (its on-chain USDC less what its unfinished withdrawals hold). The network fee comes out of the amount, so the amount can be up to `availableAtomic`. [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field. Nothing was recorded.
 
 ## Why it happens
 

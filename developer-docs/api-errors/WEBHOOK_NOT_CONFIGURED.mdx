@@ -1,0 +1,26 @@
+---
+title: 'WEBHOOK_NOT_CONFIGURED'
+description: 'HTTP 409: Webhook not configured'
+---
+
+**HTTP status:** 409 · **Title:** "Webhook not configured"
+
+## When it fires
+
+`POST /v1/auth/api-keys/me/webhook-secret/rotate` was called with an API key that has no webhook URL. A key's webhook signing secret exists only while it has a webhook URL, so there is nothing to rotate. Nothing was changed.
+
+## How to fix
+
+Where a webhook URL is set depends on the kind of key:
+
+- **Your own API key:** the webhook URL is chosen when the key is created, in the API keys section of your Kash account settings, or with `webhookUrl` when an agent account issues a key (`POST /v1/accounts/{signupId}/keys`). An existing key cannot gain one: create a new key with the webhook URL (its signing secret is shown once, beside the key) and revoke the old key.
+- **A partner key:** an admin of your organisation sets or replaces the key's webhook URL in the Kash app's partner key management; the new URL's signing secret is shown once. Kash support can also set it for you.
+
+Once the key has a webhook URL, this endpoint rotates its secret. Retrying the same request returns the same answer until then. If you expected this key to have a webhook, check that you are calling with the right key and environment.
+
+See [Secret rotation](/developer-docs/rest-api/webhooks/secret-rotation).
+
+## Related codes
+
+- [`WEBHOOK_SECRET_ROTATION_COOLDOWN`](/developer-docs/api-errors/WEBHOOK_SECRET_ROTATION_COOLDOWN): a rotation completed within the cooldown window
+- [`WEBHOOK_URL_INVALID`](/developer-docs/api-errors/WEBHOOK_URL_INVALID): Kash will not deliver to the `webhookUrl` a key was issued with

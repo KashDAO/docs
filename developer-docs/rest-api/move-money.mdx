@@ -1,0 +1,177 @@
+---
+title: 'Move Money'
+description: "Fund your account with USDC on Solana, see deposits arrive, and withdraw to Solana."
+---
+
+This guide moves USDC in and out of your own Kash account with a user API key. An agent account can do all of it through the API. A key created in the Kash web app can read the balance, deposits and withdrawals but cannot withdraw: withdraw in the web app instead. Every route is described in full in [Withdrawals & deposits](/developer-docs/rest-api/endpoints/withdrawals-and-deposits). The examples run against **staging** (`api-staging.kash.bot`, Solana devnet); production is the same against `api.kash.bot`.
+
+<Note>
+Card and bank deposits are made in the Kash web app, and are shown there. Through the API you fund the account by sending USDC on Solana to its deposit address.
+</Note>
+
+## What you need
+
+- A key with `portfolio:read`, to read the account, its balance and its deposits. Every key an agent issues without a scope list has it.
+- For withdrawals, a key with `withdrawals:write`. It is issued with an agent account's account secret, and only when you ask for it (below). The Kash web app's key screen does not offer it. A key with it can send the account's USDC away, so give it only to the process that withdraws, and keep it out of logs.
+
+```bash
+# Made once and kept, so that a repeat of this request sends the same Idempotency-Key.
+[ -s "$KASH_DIR/payouts-idempotency-key" ] ||
+  uuidgen > "$KASH_DIR/payouts-idempotency-key"
+
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(cat "$KASH_DIR/payouts-idempotency-key")" \
+  -o "$KASH_DIR/payouts-answer.json" -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET", "name": "payouts", "scopes": ["portfolio:read", "withdrawals:write"] }
+EOF
+
+# Only a 201 holds the key. Keep that answer before you do anything else.
+jq -e '.data.key' "$KASH_DIR/payouts-answer.json" > /dev/null &&
+  mv "$KASH_DIR/payouts-answer.json" "$KASH_DIR/payouts-key.json"
+```
+
+This block uses the shell variables and the private `$KASH_DIR` directory of the [agent quick start](/developer-docs/rest-api/agent-quickstart), which also explains a `200` here: an earlier attempt issued the key. If your account was created in the Kash web app, it has no account secret: skip the block, and the withdrawal steps 3 and 4.
+
+The rest of the page uses two keys, the account's everyday key and the one that holds `withdrawals:write`:
+
+```bash
+export KASH_API="https://api-staging.kash.bot/v1"
+export KASH_API_KEY="<a key with portfolio:read>"
+export KASH_PAYOUT_KEY="<a key with withdrawals:write>"
+```
+
+## 1. Fund the account
+
+`GET /v1/account` gives the account's deposit address, its Solana wallet. Send USDC on Solana to it from any wallet or exchange. On staging, send devnet USDC.
+
+```bash
+curl -sS "$KASH_API/account" -H "X-API-Key: $KASH_API_KEY"
+```
+
+Send only USDC, and only on Solana. `depositAddress` is `null` until the account's wallet exists.
+
+## 2. Wait for the deposit
+
+Poll the balance. Each `GET /v1/balance` also checks the account's wallet for new deposits, at most once every 30 seconds per account, so polling more often than that only re-reads the balance. A deposit appears once Solana has finalised it and the account has asked, normally within about 45 seconds of the transfer.
+
+```bash
+curl -sS "$KASH_API/balance" -H "X-API-Key: $KASH_API_KEY"
+```
+
+Then read the deposit history. Each deposit names its Solana transaction, its sender and its amount.
+
+```bash
+curl -sS "$KASH_API/deposits?limit=20" -H "X-API-Key: $KASH_API_KEY"
+```
+
+`_meta.depositsCheckedAt` tells you when the wallet was last checked. A check can stop partway and still move this time; the part it did not reach is read on a later request. So an empty list is not proof that nothing was sent: if you expect a deposit, keep asking for a minute or two, and compare the balance. USDC sent to the account by Kash itself, such as rewards, raises the balance but is not listed as a deposit.
+
+## 3. Quote the withdrawal
+
+A quote runs every check the withdrawal will run, and tells you what would happen, without moving anything.
+
+```bash
+RECIPIENT="<the Solana address to pay>"
+
+curl -sS "$KASH_API/withdrawals/quote?amountAtomic=5000000&network=solana&address=$RECIPIENT" \
+  -H "X-API-Key: $KASH_PAYOUT_KEY"
+```
+
+Read four things from it:
+
+- `refusal`: `null` if the withdrawal would be accepted now, otherwise the code it would be refused with.
+- `minimumDeliveredAtomic`: the least that will arrive. **The amount you withdraw is what leaves the balance**; the network fee and, through the bridge, the bridge's cost come out of it.
+- `availableAtomic` and `dailyRemainingAtomic`: what the balance and the daily limit allow now.
+- `networks`: the networks this account may withdraw to now.
+
+## 4. Withdraw
+
+Choose an `Idempotency-Key` for this one withdrawal, such as your own payout id, and store it with the amount and the address **before** you send. If the answer is lost, send the same request with the same key: you get the same withdrawal back, never a second one.
+
+```bash
+# payout-0001 is your own id for this withdrawal: the same on every repeat, new for the next one.
+curl -sS -X POST "$KASH_API/withdrawals" \
+  -H "X-API-Key: $KASH_PAYOUT_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: payout-0001" \
+  -d "{ \"amountAtomic\": \"5000000\", \"destination\": { \"network\": \"solana\", \"address\": \"$RECIPIENT\" } }"
+```
+
+The answer is `202` with the withdrawal `pending`. Follow it with `GET /v1/withdrawals/{withdrawalId}`, or receive the `withdrawal.submitted`, `withdrawal.completed` and `withdrawal.failed` [webhooks](/developer-docs/rest-api/webhooks/overview). It is `completed` when the USDC has reached the destination, with `transactionHash` naming the Solana transaction.
+
+### If the answer is lost or unclear
+
+A timeout, a dropped connection or a `5xx` does not mean that nothing was sent: the withdrawal may already be recorded and on its way. **Repeat the request with the same `Idempotency-Key` and the same body.** Never send it again with a new key: that is a second withdrawal, and the money can leave twice.
+
+What the answer to the repeat tells you:
+
+- `200`: the first attempt recorded the withdrawal. This is it, and nothing more moves.
+- `202`: the first attempt recorded nothing, and the withdrawal is made now.
+- Another timeout, or a `5xx`: still unclear. Wait `Retry-After` seconds when it is sent, or a few seconds, then repeat again with the same key. The key does not expire, so a repeat is safe hours or days later.
+- A `4xx`: this repeat recorded nothing, but it may have been refused before Kash looked for the first attempt, for example with `401`, `403`, `404` or `429`. It does not tell you that the first attempt failed. Fix the cause and repeat with the same key, or look for the withdrawal in `GET /v1/withdrawals`, before you decide that nothing was sent.
+
+`GET /v1/withdrawals` lists each withdrawal's amount, destination, time and key prefix, but not its `Idempotency-Key`:
+
+```bash
+curl -sS "$KASH_API/withdrawals?limit=20" -H "X-API-Key: $KASH_API_KEY"
+```
+
+### To another network
+
+Solana is the network open to every account. Withdrawals to other networks, through the Relay bridge, are in limited early access: the quote's `networks` lists every network your account may use now. A withdrawal to a network it may not use is refused, and nothing moves: withdraw on Solana, or contact Kash support. Staging does not bridge, so there every withdrawal to a network other than Solana is refused.
+
+If your account has early access, name the network and an address on it. The USDC is sent on Solana to a Relay deposit address bound to that network and address, and Relay delivers it.
+
+- The minimum is 2 USDC.
+- The quote's `maxBridgeCostAtomic` is the most the bridge can take out of the amount, and `minimumDeliveredAtomic` the least that will arrive.
+- The withdrawal completes when Relay has delivered; `destinationTransactionHash` is the delivering transaction.
+- If the bridge fails, the withdrawal ends `failed` with `errorCode` `bridge_refunded` when Relay returned the USDC to the account's Solana wallet, or `bridge_failed` when it did not. Contact Kash support with the withdrawal id for a `bridge_failed`.
+
+## The daily limit
+
+Each account has one withdrawal limit in any rolling 24 hours, whether it withdraws in the Kash web app or through the API. Over it, a withdrawal is refused with `409 DAILY_LIMIT_EXCEEDED`, whose `detail` states the limit, and `Retry-After` gives the seconds until the oldest counted withdrawal leaves the window. The quote's `dailyRemainingAtomic` shows what is left.
+
+## Handling refusals
+
+A refusal records nothing and moves nothing. A `503 DEPENDENCY_UNAVAILABLE` with `Retry-After` is not a refusal: Kash does not know whether the withdrawal was recorded. Nor is a missing answer. In both cases repeat with the same key, as [above](#if-the-answer-is-lost-or-unclear).
+
+| Answer | What to do |
+| ------ | ---------- |
+| `400 VALIDATION_FAILED`, `400 IDEMPOTENCY_KEY_FORMAT_INVALID`, `400 IDEMPOTENCY_KEY_TOO_LONG` | Fix the request: an `Idempotency-Key` header of up to 255 letters, digits, `_`, `-`, `:` and `.`, a whole-number `amountAtomic` string, and an address valid for the network. |
+| `400 WITHDRAWAL_BELOW_MINIMUM` | Withdraw at least 1 USDC, or at least 2 USDC through the bridge. |
+| `403 INSUFFICIENT_SCOPE` | The key lacks `withdrawals:write`. Issue a key that has it with the account secret; a key created in the Kash web app cannot have it. |
+| `403 IP_NOT_ALLOWED` | Send from an address on the key's allowlist. |
+| `403 WITHDRAWAL_EARLY_ACCESS_REQUIRED` | The account does not have early access to this withdrawal, in the API or in the Kash web app. Withdraw on Solana; if Solana is refused too, contact Kash support. Retrying does not help. |
+| `403 ACCOUNT_API_SUSPENDED` | Kash has suspended the account's API access. Contact Kash support. |
+| `403 LOCATION_REFUSED` | Kash is not available where the request came from. Retrying from the same location will not help. |
+| `401 API_KEY_REVOKED`, `401 API_KEY_EXPIRED`, `401 API_KEY_INVALID` | The key no longer works. Use another key of the account. If it was revoked and you did not revoke it, see [`API_KEY_REVOKED`](/developer-docs/api-errors/API_KEY_REVOKED) first. |
+| `409 INSUFFICIENT_BALANCE` | Withdraw no more than the quote's `availableAtomic`. Unfinished withdrawals hold part of the balance until they end. |
+| `409 DAILY_LIMIT_EXCEEDED` | Wait `Retry-After` seconds, or withdraw less. |
+| `409 IDEMPOTENCY_KEY_CONFLICT` | The key was used for a withdrawal of another amount or destination. If you are repeating one, send its original amount and address. Use a new key only for a withdrawal you have not sent before. |
+| `409 WITHDRAWAL_WALLET_UNAVAILABLE` | The account's wallet is not ready. Wait for the account to finish provisioning. |
+| `422 DESTINATION_NOT_SUPPORTED` | The account may not withdraw to this network. The quote's `networks` lists those it may. |
+| `422 WITHDRAWAL_NETWORK_DISABLED` | Withdrawals to this network are paused. Try later, or use Solana. |
+| `422 RECIPIENT_NOT_ALLOWED` | Kash cannot send to this address. Use another one. |
+| `429 RATE_LIMIT_EXCEEDED` | Wait `Retry-After`. |
+| `500 INTERNAL_ERROR` | A fault on Kash's side. Repeat with the **same** `Idempotency-Key` and body; if it persists, contact Kash support with the `requestId`. |
+| `503 DEPENDENCY_UNAVAILABLE` | Retry shortly, after `Retry-After` when it is sent, with the **same** `Idempotency-Key` and body: if the first attempt was recorded, you get it back. |
+| `404 ROUTE_NOT_FOUND` on a withdrawal route | Withdrawals through the API are not available yet, or are switched off. Retry later, or contact Kash support. |
+
+## Keeping withdrawals safe
+
+- **Every withdrawal is announced.** Each one a key requests is listed in the account's security events as `withdrawal_requested`, with the key's prefix, and is delivered as the `withdrawal.submitted` webhook to every active key of the account with a webhook URL. A person's account also gets a notice in the Kash web app.
+- **Revoking a key stops its withdrawals.** A withdrawal not yet sent when its key is revoked, expires or loses `withdrawals:write`, or when Kash suspends the account's API access, is not sent: it ends `failed` and the balance is released. If a key with `withdrawals:write` may have leaked, [revoke it](/developer-docs/rest-api/endpoints/account-and-traces) at once.
+- **Withdrawals made in the web app are listed too.** `GET /v1/withdrawals` and the webhooks include them, with `channel: "app"`, so an agent sees every withdrawal from its account.
+
+## Next
+
+<CardGroup cols={2}>
+  <Card title="Withdrawals & deposits" icon="money-bill-transfer" href="/developer-docs/rest-api/endpoints/withdrawals-and-deposits">
+    Every field, status and answer.
+  </Card>
+  <Card title="Agent account quick start" icon="robot" href="/developer-docs/rest-api/agent-quickstart">
+    Create an account, get a key and trade.
+  </Card>
+</CardGroup>

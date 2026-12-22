@@ -44,13 +44,13 @@ New to these routes? Start with the walkthrough, [Create a market through the AP
 
 ## Start a conversation
 
-The body is empty or `{}`.
+The body is empty or `{}`. The `Idempotency-Key` is your own id for this conversation: the same when you retry, new for the next one.
 
 ```bash
 curl -X POST "$KASH_API/market-conversations" \
   -H "X-API-Key: $KASH_API_KEY" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: calgary-snow-start" \
   -d '{}'
 ```
 
@@ -70,7 +70,7 @@ A suspended partner account cannot start a conversation (`409 ACCOUNT_NOT_ACTIVE
 curl -X POST "$KASH_API/market-conversations/$CONVERSATION_ID/messages" \
   -H "X-API-Key: $KASH_API_KEY" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: calgary-snow-message-1" \
   -d '{"content": "Will Calgary get more than 10 cm of snow on 1 December 2026?", "timezone": "America/Edmonton"}'
 ```
 
@@ -235,7 +235,7 @@ curl -X POST "$KASH_API/market-conversations" \
   -H "X-API-Key: $KASH_PARTNER_KEY" \
   -H "Kash-Account: $ACCOUNT_ID" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: hsp-market-7-start" \
   -d '{}'
 ```
 
@@ -253,11 +253,11 @@ import { KashClient } from '@kashdao/sdk';
 
 const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
 
-const { conversation } = await kash.marketConversations.start();
+const { conversation } = await kash.marketConversations.start({ idempotencyKey: 'calgary-snow-start' });
 const { message } = await kash.marketConversations.sendMessage(conversation.id, {
   content: 'Will Calgary get more than 10 cm of snow on 1 December 2026?',
   timezone: 'America/Edmonton',
-});
+}, { idempotencyKey: 'calgary-snow-message-1' });   // the same on a retry, new for the next message
 
 const reply = await kash.marketConversations.waitForReply(conversation.id, { message });
 if (reply.outcome === 'replied') {

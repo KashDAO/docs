@@ -20,7 +20,7 @@ This is the catch-all. Every other code in this catalogue is an anticipated, str
 ## How to fix
 
 - **Include the `requestId` in any support request.** It is ZeroID's handle into the logs and traces for your call.
-- Retry once. If the problem was transient, the retry may succeed. Retry writes with the same `Idempotency-Key`.
+- Retry once. If the problem was transient, the retry may succeed. Retry a trade with the same `clientRequestId`, and any other write with the same `Idempotency-Key`.
 - If it reproduces for a specific request, send ZeroID support the request shape (with secrets removed) and the `requestId`.
 - The TypeScript SDK raises this as `KashServerError` with `requestId` set; raw HTTP callers can read `requestId` from the problem body.
 

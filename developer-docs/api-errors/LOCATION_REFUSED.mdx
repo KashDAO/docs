@@ -1,0 +1,25 @@
+---
+title: 'LOCATION_REFUSED'
+description: 'HTTP 403: Not available from this location'
+---
+
+**HTTP status:** 403 · **Title:** "Not available from this location"
+
+## When it fires
+
+Your request came from a country or region where Kash is not available, as Kash's edge network reported it. Kash refuses the request before reading your API key. Nothing was read or changed.
+
+The body is the same whichever layer refused. When Kash's web application firewall refuses the request before it reaches the API, the response carries no `requestId` and its content type is `application/json`.
+
+## Why it happens
+
+Kash is not available in countries and regions under comprehensive sanctions, the same restriction as the Kash web app. It is judged from where the request comes from at the time it is made.
+
+## How to fix
+
+- Retrying the same request from the same location will not help.
+- The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+
+## Related codes
+
+- [`SIGNUP_LOCATION_REFUSED`](/developer-docs/api-errors/SIGNUP_LOCATION_REFUSED): what creating an account answers when the API itself refuses its location. A sign-up can get either code.

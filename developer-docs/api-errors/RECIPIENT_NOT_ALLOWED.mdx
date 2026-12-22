@@ -12,6 +12,8 @@ Kash cannot send to the destination:
 - `POST /v1/partner/accounts` or `PATCH /v1/partner/accounts/{accountId}` tried to register it;
 - `POST /v1/partner/accounts/{accountId}/withdrawals` would have sent to it.
 
+With a user key, [`POST /v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) answers it for an address Kash cannot send to, and [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field. Which check refused it is not disclosed.
+
 ## Why it happens
 
 While Kash screens destinations, a destination is checked when it is registered or changed and, once the unified withdrawal limits are on for partner withdrawals, again before a withdrawal is sent. Which check refused it is not disclosed. Nothing was recorded, and for a withdrawal the balance is unchanged.

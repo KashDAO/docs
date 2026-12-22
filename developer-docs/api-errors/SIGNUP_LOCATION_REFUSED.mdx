@@ -1,0 +1,24 @@
+---
+title: 'SIGNUP_LOCATION_REFUSED'
+description: 'HTTP 403: Sign-up not available from this location'
+---
+
+**HTTP status:** 403 · **Title:** "Sign-up not available from this location"
+
+## When it fires
+
+You called `POST /v1/accounts` to create an account, and Kash cannot create an account from the location the request came from. Nothing was created.
+
+## Why it happens
+
+Kash reads where a sign-up comes from at its edge network, and refuses a location where Kash accounts are not available, or a location it cannot determine well enough to decide. The answer is the same whichever rule applied.
+
+## How to fix
+
+- Retrying the same request from the same location will not help.
+- The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+
+## Related codes
+
+- [`EDGE_AUTHENTICATION_REQUIRED`](/developer-docs/api-errors/EDGE_AUTHENTICATION_REQUIRED): the request did not reach Kash through its edge network, so its location could not be read at all
+- [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED): what any endpoint, this one included, can answer a request from a country or region where Kash is not available. Handle both codes on a sign-up.

@@ -15,8 +15,7 @@ In the Kash web app, open **Settings → API Keys** and create a key:
 
 1. Name it (for example `local dev`).
 2. Choose its scopes. For this guide: `markets:read`, `markets:quote`, `trades:read` and `trades:write`. See [scopes](/developer-docs/rest-api/authentication#scopes).
-3. Optionally set an IP allowlist.
-4. Optionally set a webhook URL to receive trade events (step 7).
+3. Optionally set a webhook URL to receive trade events (step 7).
 
 The key is shown **once**:
 
@@ -145,11 +144,16 @@ import { KashClient } from '@kashdao/sdk';
 // A kash_test_ key is routed to staging automatically.
 const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
 
+// Your id for this order. Keep it when you run the script again for the same order:
+// you get the trade already placed. Use a new one for a new order.
+const clientRequestId = 'quickstart-order-2';
+
 const trade = await kash.trades.create({
   marketId,
   outcomeIndex: 0,
   amount: '10',
   side: 'buy',
+  clientRequestId,
   metadata: { source: 'quickstart' },
 });
 

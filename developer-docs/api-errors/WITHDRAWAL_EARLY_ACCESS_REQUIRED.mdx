@@ -1,0 +1,25 @@
+---
+title: 'WITHDRAWAL_EARLY_ACCESS_REQUIRED'
+description: 'HTTP 403: Withdrawal early access required'
+---
+
+**HTTP status:** 403 · **Title:** "Withdrawal early access required"
+
+## When it fires
+
+`POST /v1/withdrawals` was called for a withdrawal that is in limited early access, and the account does not have that access. Usually this is a withdrawal to a network other than Solana. Nothing was recorded and the balance is unchanged. [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field.
+
+## Why it happens
+
+Withdrawals to networks other than Solana open to accounts in stages. The rule is the account's, not the API's: the Kash web app refuses the same withdrawal.
+
+## How to fix
+
+- Withdraw to a Solana address instead.
+- If a withdrawal to Solana is refused with this code, contact Kash support with the `requestId` of the response.
+- Do not retry the same request: it is refused until access is granted.
+
+## Related codes
+
+- [`DESTINATION_NOT_SUPPORTED`](/developer-docs/api-errors/DESTINATION_NOT_SUPPORTED): a network Kash does not withdraw to at all
+- [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE): the key lacks the `withdrawals:write` scope

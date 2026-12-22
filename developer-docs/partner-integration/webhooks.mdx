@@ -3,7 +3,7 @@ title: 'Webhooks'
 description: 'Every event a partner endpoint receives, with its payload; signature verification with the SDK and by hand; retries; at-least-once delivery.'
 ---
 
-Webhooks tell your server when an account becomes ready, when a withdrawal moves, when winnings are paid and when a trade ends. They are signed with your key's webhook secret and retried until your endpoint accepts them.
+Webhooks tell your server when an account becomes ready, when a withdrawal moves, when a position can be claimed, when winnings are paid and when a trade ends. They are signed with your key's webhook secret and retried until your endpoint accepts them.
 
 ## Who receives what
 
@@ -23,6 +23,7 @@ ZeroID sets the URL on the key and delivers its secret; you can rotate the secre
 | [`withdrawal.submitted`](#withdrawal-events) | A withdrawal was accepted and queued. |
 | [`withdrawal.completed`](#withdrawal-events) | A withdrawal reached its destination. |
 | [`withdrawal.failed`](#withdrawal-events) | A withdrawal ended without delivering. |
+| [`position.claimable`](#payout-events) | A market the account holds winning tokens in has resolved, or a market it holds tokens in was cancelled, and the position can now be claimed. |
 | [`payout.completed`](#payout-events) | Winnings or a refund were paid into the account, after a claim or paid out by Kash. |
 | [`trade.completed`, `trade.failed`, `trade.rejected`](#trade-events) | A trade ended. |
 
@@ -156,6 +157,22 @@ Adds `status` (`failed` or `cancelled`, as `GET .../withdrawals/{withdrawalId}` 
 
 ## Payout events
 
+### `position.claimable`
+
+A position of the account can now be claimed. It is sent once per key for each account, market and `kind`, for Solana markets only. Claim each outcome listed with `POST /v1/redemptions` and the `Kash-Account` header: see [Winnings](/developer-docs/partner-integration/funding#winnings).
+
+```json
+{
+  "accountId": "7a1c2e3d-4b5f-4a6e-8d7c-1b2a3c4d5e6f",
+  "externalId": "hsp-user-8841",
+  "marketId": "7a6e9c0a-3f4f-4c43-b6ab-1b2f0c8e3c91",
+  "kind": "resolved",
+  "outcomes": [{ "outcomeIndex": 1, "shares": "5000000000000000000" }]
+}
+```
+
+`kind` is `resolved` for the winnings of a resolved market and `cancelled` for the refund of a cancelled one. `outcomes` lists every outcome of the market the account can claim. `shares` is the outcome tokens held, an 18-decimal integer string, not a USDC amount: `payout.completed` gives the amount that arrived.
+
 ### `payout.completed`
 
 Winnings from a resolved market, or a refund from a cancelled one, were paid into the account: after your `POST /v1/redemptions` claim, or when Kash paid out unclaimed winnings. `amountAtomic` is what arrived in the wallet, after any network fee.
@@ -235,6 +252,7 @@ app.post(
         break;
       case 'withdrawal.completed':
       case 'withdrawal.failed':
+      case 'position.claimable':
       case 'payout.completed':
         // Treat the event as a prompt: read the current state from the API.
         await refreshAccount(event.data.accountId);

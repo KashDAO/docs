@@ -1,0 +1,22 @@
+---
+title: 'SIGNUP_CAPACITY_REACHED'
+description: 'HTTP 429: Sign-up capacity reached'
+---
+
+**HTTP status:** 429 · **Title:** "Sign-up capacity reached"
+
+## When it fires
+
+You called `POST /v1/accounts` while Kash is accepting no more new accounts for the moment. Nothing was created.
+
+## Why it happens
+
+Kash limits how many accounts can be created through the API in an hour. The limit applies to everyone at once, not to your client. A retry of a sign-up Kash already accepted, with the same `Idempotency-Key`, account secret and body, is answered from that sign-up and never meets this limit.
+
+## How to fix
+
+- Wait for the number of seconds in the `Retry-After` header, then send the same request again with the same `Idempotency-Key`.
+
+## Related codes
+
+- [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED): your own client sent too many sign-up requests in a minute

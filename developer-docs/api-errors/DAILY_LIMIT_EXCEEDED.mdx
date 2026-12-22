@@ -9,6 +9,8 @@ description: 'HTTP 409: Daily withdrawal limit exceeded'
 
 `POST /v1/partner/accounts/{accountId}/withdrawals` would take the user over the most they can withdraw in any rolling 24 hours. It fires only once the unified withdrawal limits are on for partner withdrawals. The `detail` states the limit in atomic units when it can be read.
 
+With a user key, [`POST /v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) answers it when the withdrawal would take the account over its limit in any rolling 24 hours. Withdrawals made in the Kash web app and through the API count against the same limit, and the `detail` states it in atomic units when it can be read. [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field, and its `dailyRemainingAtomic` shows what is left.
+
 ## Why it happens
 
 Every user has one withdrawal limit, whichever way they withdraw: through your integration or in the Kash app. It counts each withdrawal of the last 24 hours that has not failed or been cancelled, by its `amountAtomic`. Nothing was recorded.

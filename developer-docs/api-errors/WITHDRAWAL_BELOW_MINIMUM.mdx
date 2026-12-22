@@ -13,6 +13,8 @@ A partner withdrawal, or its quote, asked for less than the account's destinatio
 - to Solana, once the unified withdrawal limits are on for partner withdrawals, less than 1 USDC (`1000000`); or
 - on either network, an amount no larger than the most the withdrawal's network fee can cost. The `detail` names that figure.
 
+With a user key, [`POST /v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) answers it for an amount under 1 USDC to Solana, under 2 USDC to a network reached through the bridge, or one the network fee and the bridge's cost would leave nothing of. The `detail` names the minimum. [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field instead of answering with it.
+
 ## Why it happens
 
 Withdrawals to Arc are bridged from Solana. Every withdrawal leaves as a Solana transfer whose network fee the account pays in USDC. The API prices the most that fee can cost at the current SOL price, counting the rent of the recipient's USDC account when it must be created. An amount no larger than that could deliver nothing, so it is refused before anything is sent. The figure is usually a small fraction of 1 USDC, is higher when the recipient's USDC account does not exist yet, moves with the SOL price, and can exceed 1 USDC when SOL is expensive. What Kash actually collects for the fee is capped at 1 USDC.

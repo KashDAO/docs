@@ -11,6 +11,8 @@ description: 'HTTP 422: Withdrawal network disabled'
 
 It also fires when you create an account (`POST /v1/partner/accounts`) or change its destination (`PATCH /v1/partner/accounts/{accountId}`) on `base`, `ethereum`, `arbitrum`, `optimism` or `polygon` while withdrawals to that network are not open. Nothing is created or changed. `solana` and `arc` can always be registered.
 
+With a user key, [`POST /v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) answers it while withdrawals to the requested network are paused, and [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field.
+
 ## Why it happens
 
 Withdrawals to this network are paused, so nothing was sent. Nothing was recorded and the balance is unchanged.

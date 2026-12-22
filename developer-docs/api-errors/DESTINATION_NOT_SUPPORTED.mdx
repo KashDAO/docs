@@ -10,6 +10,8 @@ description: 'HTTP 422: Destination not supported'
 - Creating an account, or changing its destination, with a `destination.network` other than `solana` or `arc`.
 - A withdrawal, or a withdrawal quote, to a network Kash does not withdraw to in this environment. On staging this is every withdrawal and quote to an Arc destination, after the Arc minimum, fee and balance checks: the detail is "Withdrawals to Arc are not available in this environment." Creating an account or changing its destination to Arc still works there.
 
+With a user key, [`POST /v1/withdrawals`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) answers it for a network the account may not withdraw to. [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) reports the same code in its `refusal` field, and its `networks` lists the networks the account may use now.
+
 ## Why it happens
 
 Withdrawals go to the destination you registered for the user, on its network. Kash sends to Solana directly and to Arc through the Relay bridge. Any other network is refused, so no account holds a destination Kash cannot pay. Relay has no route from Solana devnet, so staging cannot bridge to Arc. Nothing was recorded.

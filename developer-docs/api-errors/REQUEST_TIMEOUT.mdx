@@ -19,7 +19,7 @@ This response is produced by the API's framework layer, so its body differs slig
 
 ## How to fix
 
-- Retry once with backoff. Most timeouts are transient. Retry writes with the same `Idempotency-Key`, because the original may still have completed. See [Idempotency](/developer-docs/rest-api/idempotency).
+- Retry once with backoff. Most timeouts are transient. Retry a trade with the same `clientRequestId`, and any other write with the same `Idempotency-Key`, because the original may still have completed. See [Idempotency](/developer-docs/rest-api/idempotency).
 - If one endpoint times out consistently, narrow the request: use smaller `limit` values and fetch one resource at a time.
 - For long-running operations, use [webhooks](/developer-docs/rest-api/webhooks/overview) rather than waiting on a response.
 - The TypeScript SDK raises this as `KashServerError` and retries it automatically.

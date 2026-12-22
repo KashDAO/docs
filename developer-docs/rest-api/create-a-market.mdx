@@ -15,7 +15,7 @@ The field-by-field detail of the conversation routes is on the [Market creation]
 
 - **A Kash account** in the [Kash web app](https://app.kash.bot). The user must have signed in to the Kash app once, which creates their Solana wallet.
 - **An API key with the `markets:write` scope.** In the web app under **Settings → API Keys**, create a key with **Create markets** turned on, or edit an existing key to turn it on. `markets:write` is never granted by default, and `markets:read` does not open a market conversation. See [Authentication](/developer-docs/rest-api/authentication#scopes).
-- **For the curl examples:** `curl`, `jq` and `uuidgen`. **For the TypeScript examples:** Node 22 or later and `@kashdao/sdk` 0.6.0 or later (`kash.marketConversations` arrived in 0.5.0, `kash.marketRequests` in 0.6.0). **For the CLI examples:** the [`kash` CLI](/developer-docs/cli/overview), `@kashdao/cli` 0.4.0 or later (the [`conversations`](/developer-docs/cli/conversations) and [`requests`](/developer-docs/cli/requests) commands arrived in 0.4.0).
+- **For the curl examples:** `curl` and `jq`. **For the TypeScript examples:** Node 22 or later and `@kashdao/sdk` 0.6.0 or later (`kash.marketConversations` arrived in 0.5.0, `kash.marketRequests` in 0.6.0). **For the CLI examples:** the [`kash` CLI](/developer-docs/cli/overview), `@kashdao/cli` 0.4.0 or later (the [`conversations`](/developer-docs/cli/conversations) and [`requests`](/developer-docs/cli/requests) commands arrived in 0.4.0).
 
 The examples act for the key's own user. A partner acting for one of its users adds a `Kash-Account` header to every call, reads included: see [For partners](#for-partners).
 
@@ -30,13 +30,13 @@ Send the key as `X-API-Key` on every request. Never log or commit it.
 
 ## 1. Start a conversation
 
-`POST /v1/market-conversations` takes an empty body and returns `201` with the conversation's `id`. Send an `Idempotency-Key` so that a retry returns the same conversation instead of starting a second one.
+`POST /v1/market-conversations` takes an empty body and returns `201` with the conversation's `id`. Send an `Idempotency-Key` of your own, so that a retry returns the same conversation instead of starting a second one. Use a new one for each new conversation.
 
 ```bash
 CONVERSATION_ID=$(curl -sS -X POST "$KASH_API/market-conversations" \
   -H "X-API-Key: $KASH_API_KEY" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: calgary-snow-start" \
   -d '{}' | jq -r '.data.id')
 echo "$CONVERSATION_ID"
 ```
@@ -61,7 +61,7 @@ The response:
 MESSAGE_ID=$(curl -sS -X POST "$KASH_API/market-conversations/$CONVERSATION_ID/messages" \
   -H "X-API-Key: $KASH_API_KEY" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: calgary-snow-message-1" \
   -d '{"content": "Will Calgary get more than 10 cm of snow on 1 December 2026?", "timezone": "America/Edmonton"}' \
   | jq -r '.data.id')
 ```
@@ -215,21 +215,21 @@ When the user explicitly asks to turn the conversation into a market, send that 
 `@kashdao/sdk` wraps these routes as `kash.marketConversations`. It sends an `Idempotency-Key` on every write, and `waitForReply` does the polling in steps 3 and 4 for you.
 
 ```ts
-import { randomUUID } from 'node:crypto';
 import { KashClient } from '@kashdao/sdk';
 import { isMarketContentRefusal } from '@kashdao/sdk/market-conversations';
 
 const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
 
-const { conversation } = await kash.marketConversations.start({ idempotencyKey: randomUUID() });
+const { conversation } = await kash.marketConversations.start({ idempotencyKey: 'calgary-snow-start' });
 let after: string | null = null; // store it with the conversation on your side
 
-async function say(content: string): Promise<boolean> {
+// messageKey is your own id for the message: the same when you retry it, new for the next.
+async function say(content: string, messageKey: string): Promise<boolean> {
   try {
     const { message } = await kash.marketConversations.sendMessage(
       conversation.id,
       { content, timezone: 'America/Edmonton' },
-      { idempotencyKey: randomUUID() },
+      { idempotencyKey: messageKey },
     );
     const reply = await kash.marketConversations.waitForReply(conversation.id, { message, after });
     after = reply.after;
@@ -247,8 +247,8 @@ async function say(content: string): Promise<boolean> {
   }
 }
 
-const ready = await say('Will Calgary get more than 10 cm of snow on 1 December 2026?');
-console.log(ready ? 'The draft is ready.' : 'Answer the assistant and call say() again.');
+const ready = await say('Will Calgary get more than 10 cm of snow on 1 December 2026?', 'calgary-snow-message-1');
+console.log(ready ? 'The draft is ready.' : 'Answer the assistant: call say() again with a new key.');
 ```
 
 `waitForReply` resolves `replied`, `failed` or `superseded`, and throws `KashTimeoutError` with code `SDK_POLL_TIMEOUT` after 180 seconds by default; the reply may still come, so keep `after` and read later. See [TypeScript SDK](/developer-docs/rest-api/sdks/typescript#market-creation-preview).
@@ -361,10 +361,11 @@ if jq -e '.data.submittable' quote.json > /dev/null; then
     launch: "auto"
   }' quote.json)
 
+  # Reuse this key to retry this submit. Use :2 for the next submit after a revision.
   curl -sS -X POST "$KASH_API/market-requests/$REQUEST_ID/submit" \
     -H "X-API-Key: $KASH_API_KEY" \
     -H "Content-Type: application/json" \
-    -H "Idempotency-Key: $(uuidgen)" \
+    -H "Idempotency-Key: ${REQUEST_ID}:submit:1" \
     -d "$BODY" | jq '.data'
 else
   jq -r 'if (.data.blockers | length) > 0
@@ -403,7 +404,8 @@ if (quote.submittable) {
 kash requests submit "$REQUEST_ID"
 
 # Without a terminal (an agent, or --json or --quiet), confirm with --yes.
-kash requests submit "$REQUEST_ID" --yes --auto-idempotency-key --json --quiet
+# Reuse this key to retry this submit. Use :2 for the next submit after a revision.
+kash requests submit "$REQUEST_ID" --yes --idempotency-key "${REQUEST_ID}:submit:1" --json --quiet
 ```
 </CodeGroup>
 
@@ -571,7 +573,7 @@ It works while the request is `draft`, `submitted` or `changes_requested`; at an
 curl -sS -X POST "$KASH_API/market-requests/$REQUEST_ID/withdraw" \
   -H "X-API-Key: $KASH_API_KEY" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: ${REQUEST_ID}:withdraw" \
   -d '{}'
 ```
 
@@ -613,7 +615,7 @@ Send an `Idempotency-Key` with every submit and withdraw, one per attempt you me
 - **The same key with a different body** is refused with `409 IDEMPOTENCY_KEY_CONFLICT`.
 - **A `503 DEPENDENCY_UNAVAILABLE`** usually means nothing was written: a balance or account read failed, or the database was busy. When its `detail` says the database did not confirm whether the submit or withdraw completed, it may still take effect. In both cases retry shortly with the same key: if the first call went through, you get its answer; if not, it runs once.
 
-The SDK keys `submit` and `withdraw` itself, so its own retries never submit twice. Pass your own `idempotencyKey` to cover a retry from another process or after a restart. The CLI takes `--idempotency-key <key>` or `--auto-idempotency-key`.
+The SDK keys `submit` and `withdraw` itself, so its own retries never submit twice. Pass your own `idempotencyKey` to cover a retry from another process or after a restart. The CLI takes `--idempotency-key <key>` or `--auto-idempotency-key`. `--auto-idempotency-key` makes a new key on every run, so save and reuse your own with `--idempotency-key` when you retry.
 
 ## For partners
 

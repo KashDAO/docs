@@ -1,0 +1,23 @@
+---
+title: 'ACCOUNT_PROVISIONING_FAILED'
+description: 'HTTP 409: Account provisioning failed'
+---
+
+**HTTP status:** 409 · **Title:** "Account provisioning failed"
+
+## When it fires
+
+You used the right account secret, but Kash could not create the account for this sign-up and will not try again. Nothing was written.
+
+## Why it happens
+
+Creating the account or its wallet failed in a way a retry cannot fix.
+
+## How to fix
+
+- Do not retry this request: it will keep failing.
+- Contact Kash support with the sign-up id. Never send the account secret to anyone, support included.
+
+## Related codes
+
+- [`ACCOUNT_PROVISIONING`](/developer-docs/api-errors/ACCOUNT_PROVISIONING): the account is still being created

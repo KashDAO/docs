@@ -1,0 +1,23 @@
+---
+title: 'ACCOUNT_API_SUSPENDED'
+description: 'HTTP 403: Account API access suspended'
+---
+
+**HTTP status:** 403 · **Title:** "Account API access suspended"
+
+## When it fires
+
+You asked to issue or recover an API key for an account whose API access Kash has suspended. No key was issued or revoked.
+
+## Why it happens
+
+Kash suspends an account's API access when it needs to stop that account using the API, for example while a security or compliance concern is investigated.
+
+## How to fix
+
+- Do not retry: the request is refused until Kash lifts the suspension.
+- Contact Kash support with the sign-up id or the account's user id.
+
+## Related codes
+
+- [`ACTIVE_KEY_LIMIT_REACHED`](/developer-docs/api-errors/ACTIVE_KEY_LIMIT_REACHED): the account holds as many active keys as it may

@@ -14,11 +14,15 @@ The key is well formed and recognised, but it has been revoked.
 - You or a teammate revoked it in the Kash web app (Settings → API Keys → Revoke).
 - ZeroID revoked it, for example after a suspected leak.
 - Automated security controls revoked it after anomalous activity.
+- An agent account was recovered with its account secret, which revokes every active key.
+- Kash suspended the account's API access, which also revokes every active key.
 
 ## How to fix
 
-- If the revocation was unexpected, contact ZeroID support. Every revocation is recorded with who, when and why.
-- If you need to keep working, **issue a new key**. A revoked key cannot be reinstated; that is the security property.
+- **An agent account, and you did not revoke the key:** treat the account secret as leaked. [Rotate the secret, then recover the account](/developer-docs/rest-api/agent-quickstart#7-watch-the-account%E2%80%99s-keys), then contact ZeroID support. If recovery answers [`ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED), Kash has suspended the account, and only support can restore access.
+- **An account you sign in to in the Kash web app, and you did not revoke the key:** the account has no account secret. Look at its keys in Settings → API Keys, revoke any you did not make, secure the way you sign in, and contact ZeroID support.
+- **Any other unexpected revocation:** contact ZeroID support. Every revocation is recorded with who, when and why.
+- If you know why the key was revoked and need to keep working, **issue a new key**. A revoked key cannot be reinstated; that is the security property.
 - Update every place the old key was stored (environment variables, secret stores, CI configuration) when you roll out the new one.
 
 ## Related codes

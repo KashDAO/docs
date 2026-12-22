@@ -13,7 +13,7 @@ The same `clientRequestId` with the same body never returns this code. It return
 
 ## Why it happens
 
-- `clientRequestId` is a body field with stricter semantics than the `Idempotency-Key` header: it deduplicates against your trade history and does not expire. Most callers only need the header.
+- `clientRequestId` is a body field with stricter semantics than the `Idempotency-Key` header: it deduplicates against your trade history and does not expire. Send it on every trade: the header alone does not prevent a second one.
 - A bug rebuilt the body but kept the same `clientRequestId`.
 
 ## How to fix

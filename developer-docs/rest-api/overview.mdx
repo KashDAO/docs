@@ -1,6 +1,6 @@
 ---
 title: 'REST API Overview'
-description: 'Programmatic access to Kash markets, trades, portfolios, disputes and webhooks at api.kash.bot.'
+description: 'Programmatic access to Kash markets, trades, portfolios, deposits, withdrawals, disputes and webhooks at api.kash.bot.'
 ---
 
 The Kash REST API is the programmatic interface to Kash prediction markets. It is built for developers, automated agents and market makers: anything that talks to Kash without a human in the loop.
@@ -8,7 +8,7 @@ The Kash REST API is the programmatic interface to Kash prediction markets. It i
 <Note>
 **Two surfaces, and when to use which:**
 
-- **`api.kash.bot`** (this API) is for **machines**. Every request carries an API key, which gives you per-key rate limits, telemetry and spending caps. Trading, portfolio, disputes and webhooks live here.
+- **`api.kash.bot`** (this API) is for **machines**. Requests carry an API key, which gives you per-key rate limits, telemetry and spending caps. The exception is the [agent account](/developer-docs/rest-api/endpoints/accounts) routes, which create the account and issue its first key. Trading, portfolio, money, disputes and webhooks live here.
 - **`app.kash.bot/api`** (the [Public Embed API](/developer-docs/public-embed-api/overview)) is for **embedding**: anonymous reads for showing markets in websites and apps. No trading.
 </Note>
 
@@ -28,6 +28,9 @@ The Kash REST API is the programmatic interface to Kash prediction markets. It i
   <Card title="Portfolio & redemptions" icon="wallet" href="/developer-docs/rest-api/endpoints/portfolio-and-redemptions">
     Your smart account and positions; claim settled positions back to USDC.
   </Card>
+  <Card title="Move money" icon="money-bill-transfer" href="/developer-docs/rest-api/move-money">
+    Fund the account with USDC, see deposits arrive, and withdraw.
+  </Card>
   <Card title="Market creation" icon="wand-magic-sparkles" href="/developer-docs/rest-api/create-a-market">
     Draft a market with the Kash market assistant from your own software, then submit it and follow it to live.
   </Card>
@@ -37,8 +40,11 @@ The Kash REST API is the programmatic interface to Kash prediction markets. It i
   <Card title="Webhooks" icon="bell" href="/developer-docs/rest-api/webhooks/overview">
     Signed, retried, replayable trade lifecycle events at your endpoint.
   </Card>
-  <Card title="Account usage" icon="gauge" href="/developer-docs/rest-api/endpoints/account-and-traces">
-    Per-key trade volume, latency, webhook success and auth failures.
+  <Card title="Agent accounts" icon="robot" href="/developer-docs/rest-api/agent-quickstart">
+    Let software create its own Kash account and issue its own keys, with no browser.
+  </Card>
+  <Card title="Account and keys" icon="gauge" href="/developer-docs/rest-api/endpoints/account-and-traces">
+    The account a key belongs to, its keys and their history, and per-key usage.
   </Card>
   <Card title="Traces" icon="route" href="/developer-docs/rest-api/endpoints/account-and-traces">
     The event timeline behind one trade, for debugging.
@@ -67,11 +73,15 @@ Sending no header is the same as sending `2026-08-19`. Pin a date if you want yo
 
 Responses carry `X-API-Version`, the contract date that served the request: your pinned value, or `2026-08-19` when you sent no header. Webhook deliveries always use `2026-08-19`. When a version is scheduled for removal, responses also carry `Sunset` and `Deprecation` headers (RFC 8594).
 
+## Availability by location
+
+Kash is not available in countries and regions under comprehensive sanctions, the same restriction as the Kash web app. A request from one of them is refused with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED), and nothing is read or changed. Retrying from the same location will not help. The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+
 ## Design principles
 
 - **Stripe-shaped wire protocol.** RFC 7807 errors with a stable `code`, an `Idempotency-Key` header, cursor pagination, a dual-key envelope on single resources (`{ trade, data, _meta }`) and HMAC-signed webhooks.
 - **OpenAPI 3.1 is the contract.** The live spec is at [`/v1/openapi.json`](https://api.kash.bot/v1/openapi.json), rendered at [`/v1/docs`](https://api.kash.bot/v1/docs).
-- **Always-on auth.** Every data route needs a key. There is no anonymous access to `api.kash.bot`.
+- **Always-on auth.** Every route that reads markets or acts on an account needs a key. The [agent account](/developer-docs/rest-api/endpoints/accounts) routes, which an account uses before it has one, take its account secret instead.
 - **Decimal strings for big numbers.** USDC amounts are atomic strings with 6 decimals and outcome-token amounts are WAD strings with 18 decimals, so nothing loses precision in JSON.
 
 ## Next steps
@@ -84,7 +94,7 @@ Responses carry `X-API-Version`, the contract date that served the request: your
     `X-API-Key`, scopes, IP allowlists and request signing.
   </Card>
   <Card title="Endpoint reference" icon="book" href="/developer-docs/rest-api/endpoint-reference">
-    All 31 routes with scopes and reference pages.
+    The routes, with their scopes and reference pages.
   </Card>
 </CardGroup>
 

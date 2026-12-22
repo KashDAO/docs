@@ -1,0 +1,23 @@
+---
+title: 'EDGE_AUTHENTICATION_REQUIRED'
+description: 'HTTP 403: Edge authentication required'
+---
+
+**HTTP status:** 403 · **Title:** "Edge authentication required"
+
+## When it fires
+
+You called an endpoint that creates or manages an account without an API key (creating an account, issuing, recovering or revoking a key with the account secret, or rotating that secret), and the request did not reach Kash through its edge network.
+
+## Why it happens
+
+These endpoints take no API key, so they limit each client by its address and read where a sign-up comes from. Kash trusts that information only when the request passed through its edge network. A request sent to any other address of the API, or through a proxy that bypasses the edge, cannot be limited or located, so it is refused before anything is read.
+
+## How to fix
+
+- Send the request to the API host given in the documentation for your environment, not to an address the host resolves to or to any other endpoint of the API.
+- Retrying the same request the same way will not help.
+
+## Related codes
+
+- [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED): what these endpoints answer once a client has sent too many requests

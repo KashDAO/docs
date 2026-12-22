@@ -1,0 +1,26 @@
+---
+title: 'TERMS_VERSION_MISMATCH'
+description: 'HTTP 422: Terms version mismatch'
+---
+
+**HTTP status:** 422 · **Title:** "Terms version mismatch"
+
+## When it fires
+
+You called `POST /v1/accounts` with a `termsVersion` that is not the current version of the Kash Terms of Use, or with none. Nothing was created.
+
+## Why it happens
+
+Creating an account records which version of the Terms of Use its operator accepted. Kash accepts only the current version, so an account is never created under terms that no longer apply.
+
+## How to fix
+
+- Read the current Terms of Use, then send its version as `termsVersion`. The response names the current version in its `detail` and in the `currentTermsVersion` member.
+- Keep the version your client sends in one place, so a new version of the terms is one change.
+
+- If you were repeating a sign-up whose answer you lost, see [`POST /v1/accounts`](/developer-docs/rest-api/endpoints/accounts) for how to tell whether the first request created an account.
+
+## Related codes
+
+- [`ROUTE_DISABLED`](/developer-docs/api-errors/ROUTE_DISABLED): no version of the terms for agent accounts is published yet, so no sign-up is accepted
+- [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED): `termsVersion` was sent but is not a string

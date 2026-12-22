@@ -7,21 +7,23 @@ description: 'HTTP 409: Spending limit exceeded'
 
 ## When it fires
 
-`POST /v1/trades` was called with an `amount` above your API key's **per-trade limit**. The `detail` field states the amount and the limit.
+`POST /v1/trades` was called with an `amount` above your API key's **per-trade limit**, which applies to sells as well as buys. The `detail` field states the amount and the limit.
 
-Your key also has a **daily spending limit** (rolling 24 hours, across all trades). That limit is checked after the trade is accepted: a trade that would exceed it is accepted with `202` and then ends as `rejected`, visible on `GET /v1/trades/{id}` and in trade webhooks, rather than returning this code synchronously.
+Your key also has a **daily spending limit** across all trades, sells included, counted from 00:00 UTC. That limit is checked after the trade is accepted: a buy that would exceed it is accepted with `202` and then ends as `rejected`, visible on `GET /v1/trades/{id}` and in trade webhooks, rather than returning this code synchronously.
 
 Your key's tier sets both limits, and individual keys can be configured with lower ones. The `detail` field states the limit that applied.
 
 ## Why it happens
 
 - A bot computed a larger order than intended (for example a sizing factor was off).
+- A sell was sent with a very large `amount` to close a whole position. On a sell, `amount` is the USDC to receive.
 - The key's limit was lowered since you designed your sizing logic.
 
 ## How to fix
 
 - For a per-trade overrun, split the order into smaller trades under the limit.
-- For daily rejections, wait for the rolling window to clear or move to a higher tier.
+- To close a position, [quote](/developer-docs/rest-api/endpoints/markets) the sell first and ask for about the amount it returns.
+- For daily rejections, wait for 00:00 UTC, when the count starts again, or move to a higher tier.
 - Keep your client's sizing logic aware of your key's limits.
 
 ## How to raise the limit

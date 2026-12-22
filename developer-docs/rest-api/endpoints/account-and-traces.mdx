@@ -1,12 +1,107 @@
 ---
-title: 'Account Usage & Traces'
-description: 'Per-key usage telemetry, and the event timeline behind one trade.'
+title: 'Account, Keys & Traces'
+description: 'Read the account a key belongs to, its keys and their history; revoke the calling key; per-key usage telemetry; and the event timeline behind one trade.'
 ---
 
-| Method | Path                            | Scope         | Rate-limit class |
-| ------ | ------------------------------- | ------------- | ---------------- |
-| `GET`  | `/v1/account/usage`             | `auth:manage` | read             |
-| `GET`  | `/v1/traces/{correlationId}`    | `trades:read` | read             |
+| Method   | Path                            | Scope          | Rate-limit class |
+| -------- | ------------------------------- | -------------- | ---------------- |
+| `GET`    | `/v1/account`                   | any user key   | read             |
+| `GET`    | `/v1/account/keys`              | any user key   | read             |
+| `GET`    | `/v1/account/security-events`   | any user key   | read             |
+| `DELETE` | `/v1/auth/api-keys/me`          | any user key   | write            |
+| `GET`    | `/v1/account/usage`             | `auth:manage`  | read             |
+| `GET`    | `/v1/traces/{correlationId}`    | `trades:read`  | read             |
+
+The first four take any user key of the account, whatever its scopes: reading its own account and retiring itself is something every key may do. A partner key is refused with `403 INSUFFICIENT_SCOPE`. They work the same for an account created in the Kash web app and for one an agent created through the API ([agent accounts](/developer-docs/rest-api/endpoints/accounts)).
+
+## `GET /v1/account`
+
+The account the calling key belongs to.
+
+```json
+{
+  "data": {
+    "id": "5b1e2f3a-6c7d-4e8f-9a0b-1c2d3e4f5a6b",
+    "createdAt": "2026-12-18T10:00:00.000Z",
+    "operatedBy": "agent",
+    "depositAddress": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+    "usdcTokenAccount": "9wFFyRfZBsuAha4YcuxcXLKwMxJR43S7fPfQLusDBzvT",
+    "registrationCountry": "CA"
+  },
+  "_meta": { "requestId": "…", "timestamp": "…" }
+}
+```
+
+- `operatedBy` is `agent` for an account an agent created through the API, `human` for one created in the Kash web app.
+- `depositAddress` is the account's Solana wallet: send its USDC there. `usdcTokenAccount` is that wallet's USDC token account, for tools that need it. Both are `null` until the wallet is provisioned.
+- `registrationCountry` is the ISO 3166-1 alpha-2 country recorded when the account was created, or `null`.
+
+## `GET /v1/account/keys`
+
+The account's own API keys, active and revoked, newest first. Each key is listed by its prefix: the key itself, its hash and its webhook secret are never returned.
+
+```json
+{
+  "data": [
+    {
+      "id": "7e6d5c4b-3a29-4817-a6f5-e4d3c2b1a098",
+      "name": "trading",
+      "prefix": "kash_test_Ab12Cd",
+      "scopes": ["markets:read", "markets:quote", "portfolio:read", "trades:read", "trades:write"],
+      "createdAt": "2026-12-18T10:01:00.000Z",
+      "lastUsedAt": "2026-12-18T10:05:12.000Z",
+      "expiresAt": null,
+      "revokedAt": null
+    }
+  ],
+  "pagination": { "cursor": null, "hasMore": false, "limit": 50 },
+  "_meta": { "requestId": "…", "timestamp": "…" }
+}
+```
+
+`revokedAt` is `null` while the key is active. Query parameters: `limit` (1 to 100, default 50) and `cursor` (the `pagination.cursor` of the previous page of the same list). Any other parameter, or a cursor from another list, is refused with `400 VALIDATION_FAILED`. See [Pagination](/developer-docs/rest-api/pagination).
+
+## `GET /v1/account/security-events`
+
+Every change to the account's keys, newest first, with where it was made. It pages like `GET /v1/account/keys`.
+
+```json
+{
+  "data": [
+    {
+      "id": "…",
+      "action": "recovered",
+      "occurredAt": "2026-12-18T11:00:00.000Z",
+      "keyId": "…",
+      "keyPrefix": "kash_test_Ef34Gh",
+      "source": "public_api"
+    }
+  ],
+  "pagination": { "cursor": "…", "hasMore": true, "limit": 50 },
+  "_meta": { "requestId": "…", "timestamp": "…" }
+}
+```
+
+- `action` is one of `created`, `revoked`, `recovered`, `updated`, `webhook_secret_rotated`, `account_secret_rotated` (the account secret was replaced) and `withdrawal_requested` (a key requested a withdrawal; `keyPrefix` names the key). More may be added, so handle a value you do not know without failing.
+- `source` says where the change was made: `webapp_settings` (the Kash web app), `public_api` (this API) or `kash-admin` (Kash support).
+- `keyId` is `null` once the key the event is about no longer exists.
+
+Check this list when you suspect a key has leaked. If it shows a key you did not make (`created` or `recovered`), someone else can issue keys for the account. What to do depends on `source`:
+
+- **`public_api`**: the key was made with the account secret, so someone else holds the secret. At once, and in this order: [rotate the secret](/developer-docs/rest-api/endpoints/accounts), then [recover the account](/developer-docs/rest-api/endpoints/accounts), then contact Kash support. Recovery alone keeps the leaked secret valid, and its holder could issue another key. An `account_secret_rotated` you did not make means the secret you hold no longer works: contact Kash support at once.
+- **`webapp_settings`**: the key was made by someone signed in to the account in the Kash web app. Such an account has no account secret to rotate. Revoke the key in **Settings → API Keys**, secure the way you sign in, and contact Kash support.
+- **`kash-admin`**: Kash support made the change. Contact Kash support if you did not expect it.
+
+## `DELETE /v1/auth/api-keys/me`
+
+Revokes the key that makes the call, so a key you believe has leaked can be retired with nothing but the key itself. A key can revoke only itself; no route revokes another key with a key.
+
+```bash
+curl -X DELETE https://api.kash.bot/v1/auth/api-keys/me \
+  -H "X-API-Key: $KASH_API_KEY"
+```
+
+The answer is `204`. The key stops working within 60 seconds; a call with it afterwards answers `401 API_KEY_REVOKED`, and so does a second `DELETE`: treat that as done. A partner key is refused with `403 INSUFFICIENT_SCOPE`.
 
 ## `GET /v1/account/usage`
 

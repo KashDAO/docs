@@ -7,7 +7,7 @@ description: 'HTTP 409: Active key limit reached'
 
 ## When it fires
 
-You tried to issue a new API key while your account already holds the maximum of **5 active (non-revoked) keys**. The limit is per user, across all environments, and is enforced when a key is issued from the Kash web app (Settings → API Keys). It is not returned by the `/v1/*` endpoints themselves.
+You tried to issue a new API key while your account already holds the maximum of **5 active (non-revoked) keys**. The limit is per user, across all environments. It applies when a key is issued from the Kash web app (Settings → API Keys) and when an account created through the API issues one with `POST /v1/accounts/{signupId}/keys`.
 
 ## Why it happens
 
@@ -17,6 +17,7 @@ You tried to issue a new API key while your account already holds the maximum of
 ## How to fix
 
 - Revoke a key you no longer use (Settings → API Keys → Revoke), then issue the new one.
+- For an account created through the API, revoke one with `POST /v1/accounts/{signupId}/keys/{keyId}/revoke` and the account secret, or replace every key at once with `POST /v1/accounts/{signupId}/recover`. See [Agent account routes](/developer-docs/rest-api/endpoints/accounts).
 - Reuse keys where it makes sense: one `kash_live_…` key for production code and one `kash_test_…` key for everything else.
 - If your integration genuinely needs more active keys, contact ZeroID support.
 

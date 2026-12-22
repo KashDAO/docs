@@ -9,6 +9,8 @@ description: 'HTTP 503: Route disabled'
 
 One endpoint is temporarily unavailable. This is distinct from [`API_TRADE_PROCESSING_HALTED`](/developer-docs/api-errors/API_TRADE_PROCESSING_HALTED), which covers all API trade writes.
 
+`POST /v1/accounts` also answers this code, with no `flag`, while no version of the Terms of Use for agent accounts is published. Nothing is recorded.
+
 The body's top-level `flag` member, when present, names the switch that paused the endpoint, so you can tell which one is affected. Example problem body:
 
 ```json

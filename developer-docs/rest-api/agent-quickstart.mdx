@@ -1,0 +1,368 @@
+---
+title: 'Agent Account Quick Start'
+description: 'Create a Kash account from software with no browser, get its first API key, fund it, place a trade and withdraw.'
+---
+
+An agent can create its own Kash account through the API, with no browser and no web app sign-in, and then trade with an API key like any other integration. This guide runs against **staging** (`api-staging.kash.bot`, Solana devnet). Production is the same flow against `api.kash.bot`.
+
+Every step uses `curl` and standard tools, and any HTTP client can send the same requests. The routes are described in full in [Agent accounts](/developer-docs/rest-api/endpoints/accounts).
+
+## Before you start
+
+<Note>
+Signing up accepts the [Kash Terms of Use](https://kash.bot/terms-of-use) on behalf of the person or company that runs the agent, who must read and accept them before the agent signs up.
+</Note>
+
+- **The Terms version.** Each sign-up sends the version of the Terms it accepts as `termsVersion`. The current version is `2025-06-01`. If it changes, a sign-up with the old one is refused with `422 TERMS_VERSION_MISMATCH`, and the response's `currentTermsVersion` names the new one.
+- **Location.** Kash accounts cannot be created from every location. A sign-up from a location Kash cannot serve is refused with `403 SIGNUP_LOCATION_REFUSED`. Any route, sign-up included, can refuse a request from a country or region where Kash is not available with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED). The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+- **The host.** Send every request to `api-staging.kash.bot` or `api.kash.bot` by name. A request that does not come through Kash's edge network is refused with `403 EDGE_AUTHENTICATION_REQUIRED`.
+- **The environment.** Sign-up creates a real account in the environment you send it to, so check `KASH_API` and `KASH_DIR` below before step 2.
+- **The tools.** `curl`, `jq`, `openssl` and `uuidgen`.
+
+Run the commands in `bash` or `zsh`, all in one shell session, or run this block again when you open a new one:
+
+```bash
+export KASH_API="https://api-staging.kash.bot/v1"
+
+# One directory per environment, so a staging account never mixes with a production one.
+export KASH_DIR="$HOME/.kash-agent/staging"
+
+# Files made from here on can be read only by you.
+umask 077
+mkdir -p "$KASH_DIR" && chmod 700 "$HOME/.kash-agent" "$KASH_DIR"
+```
+
+For production, change both lines together: `https://api.kash.bot/v1` and `$HOME/.kash-agent/production`. Each directory holds one account; use another directory for another account.
+
+`KASH_DIR` stands for wherever the agent keeps its credentials. If that is a secrets manager, write each value there at the point where these commands write a file.
+
+### If an answer is lost
+
+A timeout, a dropped connection (`curl` prints the status `000`) or a `5xx` does not tell you whether Kash acted on the request. **Send the same request again with the same `Idempotency-Key`, never a new one.** Kash then answers from the first request if it was recorded, and carries the request out if it was not. That is why each step below that signs up, or changes the account's keys or secret, stores its `Idempotency-Key` in a file before it sends: running the step again repeats the same request. Repeat promptly: Kash remembers a key request, a recovery or a rotation for 24 hours. Use a new key only for a new operation.
+
+## 1. Create the account secret and keep it
+
+The account secret is the account's owner credential: with the sign-up id, it issues, recovers and revokes the account's API keys. It is 43 base64url characters (32 random bytes), the agent generates it, and Kash stores only a hash of it. Kash never returns it and cannot recover it, so store it before you sign up, where the agent keeps its other credentials.
+
+Store the sign-up's `Idempotency-Key` with it. If the answer to the sign-up is lost, sending the same request again with the same secret and key returns the same account, as step 2 explains.
+
+The commands below make each value once. Running them again keeps the values you have, so a repeat never overwrites the secret of an account you already created.
+
+```bash
+[ -s "$KASH_DIR/account-secret" ] ||
+  openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=\n' > "$KASH_DIR/account-secret"
+[ -s "$KASH_DIR/signup-idempotency-key" ] ||
+  uuidgen > "$KASH_DIR/signup-idempotency-key"
+
+wc -c < "$KASH_DIR/account-secret"   # 43
+```
+
+## 2. Sign up
+
+```bash
+# Sign up only once: with a sign-up id on file, this directory already has its account.
+if [ -s "$KASH_DIR/signup-id" ]; then
+  echo "Already signed up as $(cat "$KASH_DIR/signup-id")"
+else
+  ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+
+  # The body goes in on standard input, so the secret never appears in a process list.
+  curl -sS -X POST "$KASH_API/accounts" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: $(cat "$KASH_DIR/signup-idempotency-key")" \
+    -o "$KASH_DIR/signup-answer.json" -w '%{http_code}\n' \
+    --data @- <<EOF
+{ "termsVersion": "2025-06-01", "accountSecret": "$ACCOUNT_SECRET" }
+EOF
+
+  # Keep the sign-up id with the secret.
+  SIGNUP_ID=$(jq -er '.data.signupId' "$KASH_DIR/signup-answer.json") &&
+    echo "$SIGNUP_ID" > "$KASH_DIR/signup-id"
+fi
+```
+
+The answer is `202` with the `signupId` and `status: "provisioning"`. Keep the `signupId` with the secret: every account-secret request names both. Kash then creates the account and its Solana wallet, usually within a minute.
+
+If no answer arrives, run the block again: with the same secret, `Idempotency-Key` and Terms version it returns the same `signupId`.
+
+<Warning>
+**Never repeat a sign-up after you rotate the account secret** (step 7). Kash recognises a repeat by the secret the account was created with, so a sign-up sent with the new secret creates a second, empty account. The block above sends nothing once `signup-id` exists. Keep that check if you write your own.
+</Warning>
+
+If the Terms change before you get an answer, the repeat is refused with `422 TERMS_VERSION_MISMATCH`. Once the new version is accepted, send it with the same secret and `Idempotency-Key`. A `409 IDEMPOTENCY_KEY_CONFLICT` then means that the first request did create an account. If you never received a `signupId` or a key for it, you never had its deposit address and it holds no money of yours: move `account-secret` and `signup-idempotency-key` aside, and start again from step 1. In every other case keep both files where they are, because the secret is the only way to manage the account's keys, and contact Kash support.
+
+For any other status, `$KASH_DIR/signup-answer.json` holds the error, whose `code` is in [the table below](#if-something-goes-wrong).
+
+## 3. Get the first API key
+
+Ask for a key with the secret. While the account is still being created, the answer is `409 ACCOUNT_PROVISIONING` with `Retry-After: 12`: wait that long and send the same request again with the same `Idempotency-Key`. Each of those answers counts against the account's budget of 5 issue and recover requests a minute; waiting 12 seconds spends at most 5 a minute, which the budget refills, so a recovery still gets through.
+
+```bash
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
+[ -s "$KASH_DIR/trading-idempotency-key" ] ||
+  uuidgen > "$KASH_DIR/trading-idempotency-key"
+
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(cat "$KASH_DIR/trading-idempotency-key")" \
+  -o "$KASH_DIR/trading-answer.json" -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET", "name": "trading" }
+EOF
+
+# Only a 201 holds the key. Keep that answer before you do anything else.
+jq -e '.data.key' "$KASH_DIR/trading-answer.json" > /dev/null &&
+  mv "$KASH_DIR/trading-answer.json" "$KASH_DIR/trading-key.json"
+```
+
+The `201` holds the key, `kash_test_…` on staging, once: the last command keeps the whole answer in `trading-key.json`. On `409 ACCOUNT_PROVISIONING`, or if no answer arrives, wait and run the block again; it sends the same `Idempotency-Key`.
+
+**A `200` means an earlier attempt already issued the key.** It gives that key's `id` and `prefix`, never the key itself. If `trading-key.json` holds that key, you are done. If it does not, the answer that carried the key was lost: revoke that key by its `id`, then ask for another. The new request is a new operation, so it needs a new `Idempotency-Key`:
+
+```bash
+KEY_ID=$(jq -r '.data.id' "$KASH_DIR/trading-answer.json")
+
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys/$KEY_ID/revoke" \
+  -H "Content-Type: application/json" \
+  -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET" }
+EOF
+```
+
+Once that answers `204`, forget the old `Idempotency-Key` and run the block that asks for a key again:
+
+```bash
+rm "$KASH_DIR/trading-idempotency-key"
+```
+
+Kash remembers a key request for 24 hours. If you repeat one later than that, it issues another key: list the account's keys (step 7) and revoke any you do not hold.
+
+Without `scopes`, the key holds `markets:read`, `markets:quote`, `portfolio:read`, `trades:read`, `trades:write` and `webhooks:manage`; `withdrawals:write` is never a default (step 6). Issue, recover and rotate requests are limited to 5 a minute per account, and an account holds at most 5 active keys.
+
+To receive [webhooks](/developer-docs/rest-api/webhooks/overview), add `webhookUrl` (a public HTTPS URL on port 443 or 8443) to the request. The `201` then also holds `webhookSecret`, once: `trading-key.json` keeps it with the key, to verify deliveries. A key's URL is set when the key is issued and never changes.
+
+## 4. Fund the account
+
+Read the account's deposit address with the new key, then send USDC on Solana to it. On staging that is devnet USDC.
+
+```bash
+export KASH_API_KEY=$(jq -r '.data.key' "$KASH_DIR/trading-key.json")
+
+curl -sS "$KASH_API/account" -H "X-API-Key: $KASH_API_KEY"
+curl -sS "$KASH_API/balance" -H "X-API-Key: $KASH_API_KEY"
+```
+
+`depositAddress` is the account's Solana wallet, and `null` until the wallet is provisioned. `usdcTokenAccount` is that wallet's USDC token account, for tools that ask for one. `operatedBy` is `agent` for an account created this way.
+
+Send USDC on Solana to `depositAddress`, then keep reading the balance; `availableAtomic` is what the account can spend, in atomic units (6 decimals, so `1000000` is 1 USDC). Each balance read also checks the wallet for new deposits, at most once every 30 seconds, and a deposit appears in `GET /v1/deposits` once Solana has finalised it, normally within about 45 seconds of the transfer. See [Move money](/developer-docs/rest-api/move-money).
+
+## 5. Place a trade
+
+From here the agent is an ordinary API client. Pick an `ACTIVE` market whose `tradeable` is `true` (see the [quickstart](/developer-docs/rest-api/quickstart)) and buy 1 USDC of outcome 0:
+
+```bash
+MARKET_ID="<a market id>"
+
+curl -sS -X POST "$KASH_API/trades" \
+  -H "X-API-Key: $KASH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: agent-quickstart-order-1" \
+  -d '{
+    "marketId": "'"$MARKET_ID"'",
+    "outcomeIndex": 0,
+    "amount": "1",
+    "side": "buy",
+    "clientRequestId": "agent-quickstart-order-1"
+  }'
+```
+
+`clientRequestId` is your own id for the order, and it is what prevents a second trade. Use one for each order, store it before you send, and reuse it on every retry of that order: after a lost answer, send the same body with the same `clientRequestId` and you get the trade already placed. An `Idempotency-Key` alone is not enough for a trade, because Kash forgets it after an error answer, even one sent after the trade was recorded. Give each new order its own. See [Idempotency](/developer-docs/rest-api/idempotency#using-both).
+
+The trade completes on chain a little later. Read it until its `status` is `completed`, `failed` or `rejected`:
+
+```bash
+curl -sS "$KASH_API/trades/<trade-id>" -H "X-API-Key: $KASH_API_KEY"
+```
+
+## 6. Withdraw
+
+To move USDC out, issue a separate key that holds `withdrawals:write`. It is never a default scope, because a key with it can send the account's USDC away: give it only to the process that withdraws. A withdrawal through the API follows the same rules as one in the Kash web app, including one daily limit for both.
+
+Issue the key as in step 3, with its own `Idempotency-Key` and its own file. The answers mean the same:
+
+```bash
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
+[ -s "$KASH_DIR/payouts-idempotency-key" ] ||
+  uuidgen > "$KASH_DIR/payouts-idempotency-key"
+
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(cat "$KASH_DIR/payouts-idempotency-key")" \
+  -o "$KASH_DIR/payouts-answer.json" -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET", "name": "payouts", "scopes": ["portfolio:read", "withdrawals:write"] }
+EOF
+
+jq -e '.data.key' "$KASH_DIR/payouts-answer.json" > /dev/null &&
+  mv "$KASH_DIR/payouts-answer.json" "$KASH_DIR/payouts-key.json"
+```
+
+Quote first. `refusal` is `null` when the withdrawal would be accepted now:
+
+```bash
+KASH_PAYOUT_KEY=$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")
+RECIPIENT="<the Solana address to pay>"
+
+curl -sS "$KASH_API/withdrawals/quote?amountAtomic=5000000&network=solana&address=$RECIPIENT" \
+  -H "X-API-Key: $KASH_PAYOUT_KEY"
+```
+
+Then withdraw 5 USDC. The `Idempotency-Key` is your own id for this one withdrawal, so record it before you send:
+
+```bash
+curl -sS -X POST "$KASH_API/withdrawals" \
+  -H "X-API-Key: $KASH_PAYOUT_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: agent-quickstart-withdrawal-1" \
+  -d "{ \"amountAtomic\": \"5000000\", \"destination\": { \"network\": \"solana\", \"address\": \"$RECIPIENT\" } }"
+```
+
+<Warning>
+A lost or unclear answer does not mean that nothing was sent. Repeat the request with the **same** `Idempotency-Key` and body: a `200` returns the withdrawal already made, and a `202` means it is made now. With a new key, the repeat is a second withdrawal, and the money can leave twice. See [If the answer is lost or unclear](/developer-docs/rest-api/move-money#if-the-answer-is-lost-or-unclear).
+</Warning>
+
+The answer is a withdrawal in `pending`. Read it with `GET /v1/withdrawals/{withdrawalId}` until it is `completed`, `failed` or `cancelled`. The amount is what leaves the balance; the network fee comes out of it. Withdrawals on Solana are open to every account; other networks are in limited early access. [Move money](/developer-docs/rest-api/move-money) covers both, every refusal and the daily limit.
+
+## 7. Watch the account's keys
+
+Every key created, revoked or recovered, every rotation of the account secret and every withdrawal a key requests is listed in the account's security events, with where the change was made (`public_api` for this API). Read them with any key of the account.
+
+```bash
+curl -sS "$KASH_API/account/security-events?limit=20" -H "X-API-Key: $KASH_API_KEY"
+curl -sS "$KASH_API/account/keys" -H "X-API-Key: $KASH_API_KEY"
+```
+
+**If a key leaks**, revoke it. A key can revoke itself, and the secret can revoke any key of the account. A revoked key stops working within 60 seconds.
+
+```bash
+# The key itself:
+curl -sS -X DELETE "$KASH_API/auth/api-keys/me" -H "X-API-Key: $KASH_API_KEY" -w '%{http_code}\n'
+
+# Any key of the account, with the secret:
+KEY_ID="<the id from GET /v1/account/keys>"
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/keys/$KEY_ID/revoke" \
+  -H "Content-Type: application/json" \
+  -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET" }
+EOF
+```
+
+Both answer `204`, and revoking a key twice is harmless, so repeat either one if its answer is lost. A key that already revoked itself answers `401 API_KEY_REVOKED`.
+
+**If the events show a key or a recovery you did not make, the keys stop working (`401 API_KEY_REVOKED`) and you did not revoke them, or the secret may have leaked**, someone else may hold the account secret. Do these in order, at once:
+
+1. **Rotate the secret**, with the block below. The new secret works at once and the old one stops working. Recovery alone is not enough: it keeps the secret, so whoever holds it could issue another key.
+2. **Recover the account**, with the block after it. Rotation leaves every key working, including one you did not make; recovery revokes them all.
+3. **Contact Kash support** with the sign-up id. Do this first if the rotation answers `404 ACCOUNT_SIGNUP_NOT_FOUND` and you have only ever had one secret: someone else may have rotated it.
+
+Store the new secret before you send the request, and **keep the old one until Kash confirms the new one**. If the answer is lost, you do not know which of the two is current, and a secret you have thrown away cannot be recovered.
+
+```bash
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
+
+# Made once: running this block again repeats the same rotation.
+[ -s "$KASH_DIR/account-secret.new" ] ||
+  openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=\n' > "$KASH_DIR/account-secret.new"
+[ -s "$KASH_DIR/rotate-idempotency-key" ] ||
+  uuidgen > "$KASH_DIR/rotate-idempotency-key"
+
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+NEW_ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret.new")
+rm -f "$KASH_DIR/rotate-answer.json"
+
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/secret/rotate" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(cat "$KASH_DIR/rotate-idempotency-key")" \
+  -o "$KASH_DIR/rotate-answer.json" -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET", "newAccountSecret": "$NEW_ACCOUNT_SECRET" }
+EOF
+
+# Only a 200 holds rotatedAt. Until then, both secrets stay where they are.
+if jq -e '.data.rotatedAt' "$KASH_DIR/rotate-answer.json" > /dev/null; then
+  mv "$KASH_DIR/account-secret.new" "$KASH_DIR/account-secret"
+  rm "$KASH_DIR/rotate-idempotency-key"
+  ACCOUNT_SECRET=$NEW_ACCOUNT_SECRET
+fi
+```
+
+If no answer arrives, or a `5xx`, run the block again within 24 hours: the same secrets and the same `Idempotency-Key` return the first rotation's `200`. If you are left with two secrets and do not know which is current, see [If the answer is lost](/developer-docs/rest-api/endpoints/accounts#if-the-answer-to-a-rotation-is-lost).
+
+**If the agent lost its keys**, or you have just rotated the secret as above, recover the account. Keys that stopped working are not lost keys: if you did not revoke them, rotate first. Kash also revokes every key when it suspends an account; recovery then answers `403 ACCOUNT_API_SUSPENDED` (step 8). Recovery keeps the current account secret, revokes every active key and issues one new key in one step, and reports how many it revoked.
+
+```bash
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
+[ -s "$KASH_DIR/recover-idempotency-key" ] ||
+  uuidgen > "$KASH_DIR/recover-idempotency-key"
+
+curl -sS -X POST "$KASH_API/accounts/$SIGNUP_ID/recover" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(cat "$KASH_DIR/recover-idempotency-key")" \
+  -o "$KASH_DIR/recover-answer.json" -w '%{http_code}\n' \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET", "name": "recovered" }
+EOF
+
+# On the 201: keep the key, then forget the Idempotency-Key, so that the next recovery is a new one.
+jq -e '.data.key' "$KASH_DIR/recover-answer.json" > /dev/null &&
+  mv "$KASH_DIR/recover-answer.json" "$KASH_DIR/recovered-key.json" &&
+  rm "$KASH_DIR/recover-idempotency-key"
+```
+
+If no answer arrives, run the block again. A `200` means the first attempt recovered the account but its answer, with the new key, was lost: delete `recover-idempotency-key` and run the block once more. That is a new recovery, which also revokes the key you never received.
+
+Recovery revokes the payout key as well. Load the new key as in step 4, from `recovered-key.json`, and issue another payout key if the agent needs one, with a new `Idempotency-Key`.
+
+Every key issued or recovered with the secret, every rotation and every withdrawal a key requests is listed in the security events. Withdrawals are also sent as a `withdrawal.submitted` webhook to every active key of the account that has a webhook URL. A key issued or recovered with the secret, and a rotation, are sent as a `security.event` webhook to the account's other active keys with a webhook URL, and after a recovery to the keys it revoked too. Never send the secret to anyone, Kash support included.
+
+## 8. If Kash suspends the account
+
+Kash can suspend an account's API access, for example while a security concern is investigated. Suspension revokes every active key, stops any withdrawal not yet sent, and issuing or recovering a key is then refused with [`403 ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED). An agent account has no other way in, so it stops trading until Kash restores access. The funds stay in the account. Retrying does not help: contact Kash support with the sign-up id. Once access is restored, the earlier keys stay revoked and the agent issues new ones with the secret.
+
+## If something goes wrong
+
+| Answer | What to do |
+| ------ | ---------- |
+| `409 ACCOUNT_PROVISIONING` | The account is still being created. Wait `Retry-After` and send the same request with the same `Idempotency-Key`. |
+| `409 ACCOUNT_PROVISIONING_FAILED` | The account could not be created and will not be. Contact Kash support with the sign-up id. |
+| `401 API_KEY_REVOKED` | The key was revoked. If you did not revoke it, rotate the secret, then recover, then contact Kash support ([step 7](#7-watch-the-account%E2%80%99s-keys)). |
+| `404 ACCOUNT_SIGNUP_NOT_FOUND` | The sign-up id and the secret do not match an account. If you have rotated the secret, only the new one works. Check that you are sending the account's current secret, to the environment you signed up in. |
+| `404 RESOURCE_NOT_FOUND` | On a revoke, the account has no key with that id. |
+| `404 ROUTE_NOT_FOUND` | The route is not available yet, or Kash has switched it off. If the path is right, retry later. |
+| No answer, `000` or a `5xx` | Send the same request again with the same `Idempotency-Key`. See [If an answer is lost](#if-an-answer-is-lost). |
+| `409 IDEMPOTENCY_KEY_CONFLICT` | The `Idempotency-Key` was used before with another body. Send the original body again, or, for a new operation, a new key. For a sign-up, keep the account secret. Only if you never received a `signupId` or a key, start again as [step 2](#2-sign-up) describes; otherwise contact Kash support. |
+| `422 TERMS_VERSION_MISMATCH` | The Terms of Use changed. Have the person or company running the agent read the version named in `currentTermsVersion` before sending it. |
+| `429 SIGNUP_CAPACITY_REACHED` | Kash is accepting no new accounts for now. Retry after `Retry-After` with the same `Idempotency-Key`. |
+| `409 ACTIVE_KEY_LIMIT_REACHED` | The account holds 5 active keys. Revoke one, or recover. |
+| `400 WEBHOOK_URL_INVALID` | `webhookUrl` is not a public HTTPS URL on port 443 or 8443, or its host does not resolve. Nothing was issued. |
+| `400 ACCOUNT_SECRET_UNCHANGED` | The new secret is the current one. Keep it, and generate a fresh one to replace it with. |
+| A withdrawal refusal | See [Move money](/developer-docs/rest-api/move-money#handling-refusals). |
+
+## Next
+
+<CardGroup cols={3}>
+  <Card title="Move money" icon="money-bill-transfer" href="/developer-docs/rest-api/move-money">
+    Deposits, withdrawals and the daily limit.
+  </Card>
+  <Card title="Agent accounts" icon="key" href="/developer-docs/rest-api/endpoints/accounts">
+    Every field and answer of the account-secret routes.
+  </Card>
+  <Card title="Build a trading bot" icon="robot" href="/developer-docs/rest-api/trading-bot">
+    An end-to-end bot with the SDK.
+  </Card>
+</CardGroup>

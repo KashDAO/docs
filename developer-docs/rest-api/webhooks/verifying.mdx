@@ -38,34 +38,36 @@ That is the whole algorithm. Respond `401` to a request that fails verification,
 
 ## Reference implementations
 
-### TypeScript / Node.js (the SDK does this for you)
+### TypeScript / Node.js (the SDK checks the signature)
 
 ```ts
 import express from 'express';
-import { KashClient, KashWebhookSignatureError } from '@kashdao/sdk';
+import { KashClient } from '@kashdao/sdk';
 
 const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
 
 app.post('/webhooks/kash',
   express.raw({ type: 'application/json' }),
   async (req, res) => {
-    try {
-      const event = await kash.webhooks.constructEvent(
-        req.body.toString('utf8'),
-        req.header('x-kash-signature') ?? '',
-        process.env.KASH_WEBHOOK_SECRET!,
-      );
-      await handleEvent(event); // typed by event.type
-      res.sendStatus(200);
-    } catch (err) {
-      if (err instanceof KashWebhookSignatureError) return res.sendStatus(401);
-      throw err;
-    }
+    const body = req.body.toString('utf8');
+    const { valid } = await kash.webhooks.verifySignature(
+      body,
+      req.header('x-kash-signature') ?? '',
+      process.env.KASH_WEBHOOK_SECRET!,
+    );
+    if (!valid) return res.sendStatus(401);
+
+    await handleEvent(JSON.parse(body)); // branch on type; ignore types you do not handle
+    res.sendStatus(200);
   },
 );
 ```
 
-`kash.webhooks.verifySignature(body, header, secret)` returns `{ valid, reason }` without parsing, if you only need the check.
+`kash.webhooks.verifySignature(body, header, secret)` returns `{ valid, reason }` without parsing. `kash.webhooks.constructEvent(body, header, secret)` runs the same check, then parses the body into a typed event.
+
+<Warning>
+In `@kashdao/sdk` up to 0.6.0, `constructEvent` throws `KashValidationError` for the genuine `withdrawal.*` events a user key receives. With a user key, use `verifySignature` and parse the body yourself, as above: see [Account events](/developer-docs/rest-api/webhooks/overview#account-events-user-keys).
+</Warning>
 
 ### TypeScript / Node.js (no SDK)
 

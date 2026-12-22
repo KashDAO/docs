@@ -38,7 +38,8 @@ The account's USDC on Solana, read from the chain, and what it can spend.
     "usdcAtomic": "25000000",
     "pendingWithdrawalsAtomic": "0",
     "availableAtomic": "25000000",
-    "observedAt": "2026-11-06T10:15:00.000Z"
+    "observedAt": "2026-11-06T10:15:00.000Z",
+    "depositsCheckedAt": "2026-11-06T10:14:52.000Z"
   },
   "data": { "…": "same as balance" },
   "_meta": { "requestId": "…", "timestamp": "…" }
@@ -51,6 +52,9 @@ The account's USDC on Solana, read from the chain, and what it can spend.
 | `pendingWithdrawalsAtomic` | USDC held by withdrawals that are not final yet (`pending`, `processing`, `confirming` or `bridging`). |
 | `availableAtomic` | What a trade or a new withdrawal may spend: `usdcAtomic` minus `pendingWithdrawalsAtomic`, never below zero. |
 | `observedAt` | When the chain was read. |
+| `depositsCheckedAt` | When the account's wallet was last checked for new [deposits](/developer-docs/rest-api/endpoints/withdrawals-and-deposits), or `null` if it has not been yet. Present only when a user key reads its own account while deposit reads are on, and only when that time could be read in time; a partner key's read never has it. |
+
+With a user key, the route also checks the account's wallet for new direct USDC deposits, at most once every 30 seconds per account, and records them in [`GET /v1/deposits`](/developer-docs/rest-api/endpoints/withdrawals-and-deposits). The check never changes the balance answer, and a failed check never fails it. The balance itself may be up to 5 seconds old, except right after a withdrawal or a recorded deposit.
 
 A user with no Solana wallet reads a measured zero. A balance that cannot be read answers `503 DEPENDENCY_UNAVAILABLE`, never zero. A partner key names the account in `Kash-Account`: see [Funding and balance](/developer-docs/partner-integration/funding).
 

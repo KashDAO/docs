@@ -30,6 +30,8 @@ The Kash REST API returns errors as
 | `instance`  | yes            | The request path (and query) that failed                                                 |
 | `requestId` | yes            | Correlation id for this request. Quote it to ZeroID support                                |
 
+The one exception: when Kash's web application firewall refuses a request for its location ([`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED)) before it reaches the API, the body has no `requestId` and its content type is `application/json`.
+
 Some codes add **extension members** at the top level of the body, next to
 the standard fields: for example
 `inFlight` and `maxInFlight` on
@@ -112,6 +114,7 @@ try {
     outcomeIndex: 0,
     amount: '100',
     side: 'buy',
+    clientRequestId: orderId, // saved before this call; reuse it on every retry
   });
 } catch (err) {
   if (err instanceof KashAuthenticationError) {
@@ -139,7 +142,8 @@ try {
 
 By default the SDK retries 429 and 5xx responses (up to 3 retries, with
 exponential backoff that honours `Retry-After`) and sends an
-`Idempotency-Key` on every POST so retries cannot execute twice. Use
+`Idempotency-Key` on every POST, so its own retries inside one call cannot
+execute twice. To repeat a trade yourself, send the same `clientRequestId`. Use
 `KashError.isKashError(err)` instead of `instanceof` if errors may cross
 a realm boundary (for example between a worker and the main thread).
 
@@ -151,12 +155,15 @@ a realm boundary (for example between a worker and the main thread).
 | ---- | ----- |
 | [`ACCOUNT_HEADER_NOT_ALLOWED`](/developer-docs/api-errors/ACCOUNT_HEADER_NOT_ALLOWED) | Kash-Account header not allowed |
 | [`ACCOUNT_HEADER_REQUIRED`](/developer-docs/api-errors/ACCOUNT_HEADER_REQUIRED) | Kash-Account header required |
+| [`ACCOUNT_SECRET_INVALID`](/developer-docs/api-errors/ACCOUNT_SECRET_INVALID) | Account secret invalid |
+| [`ACCOUNT_SECRET_UNCHANGED`](/developer-docs/api-errors/ACCOUNT_SECRET_UNCHANGED) | Account secret unchanged |
 | [`AMOUNT_TOO_LARGE`](/developer-docs/api-errors/AMOUNT_TOO_LARGE) | Amount too large |
 | [`CHAIN_NOT_SUPPORTED`](/developer-docs/api-errors/CHAIN_NOT_SUPPORTED) | Chain not supported |
 | [`IDEMPOTENCY_KEY_FORMAT_INVALID`](/developer-docs/api-errors/IDEMPOTENCY_KEY_FORMAT_INVALID) | Idempotency key format invalid |
 | [`IDEMPOTENCY_KEY_TOO_LONG`](/developer-docs/api-errors/IDEMPOTENCY_KEY_TOO_LONG) | Idempotency key too long |
 | [`OUTCOME_INDEX_INVALID`](/developer-docs/api-errors/OUTCOME_INDEX_INVALID) | Outcome index invalid |
 | [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED) | Validation failed |
+| [`WEBHOOK_URL_INVALID`](/developer-docs/api-errors/WEBHOOK_URL_INVALID) | Webhook URL invalid |
 | [`WITHDRAWAL_BELOW_MINIMUM`](/developer-docs/api-errors/WITHDRAWAL_BELOW_MINIMUM) | Withdrawal below minimum |
 
 ### 401 Unauthorized
@@ -174,16 +181,22 @@ a realm boundary (for example between a worker and the main thread).
 
 | Code | Title |
 | ---- | ----- |
+| [`ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED) | Account API access suspended |
+| [`EDGE_AUTHENTICATION_REQUIRED`](/developer-docs/api-errors/EDGE_AUTHENTICATION_REQUIRED) | Edge authentication required |
 | [`INSUFFICIENT_SCOPE`](/developer-docs/api-errors/INSUFFICIENT_SCOPE) | Insufficient scope |
 | [`IP_NOT_ALLOWED`](/developer-docs/api-errors/IP_NOT_ALLOWED) | IP not allowed |
+| [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | Not available from this location |
 | [`ORGANIZATION_INACTIVE`](/developer-docs/api-errors/ORGANIZATION_INACTIVE) | Organization inactive |
 | [`PARTNER_KEY_REQUIRES_IP_ALLOWLIST`](/developer-docs/api-errors/PARTNER_KEY_REQUIRES_IP_ALLOWLIST) | Partner key requires an IP allowlist |
+| [`SIGNUP_LOCATION_REFUSED`](/developer-docs/api-errors/SIGNUP_LOCATION_REFUSED) | Sign-up not available from this location |
+| [`WITHDRAWAL_EARLY_ACCESS_REQUIRED`](/developer-docs/api-errors/WITHDRAWAL_EARLY_ACCESS_REQUIRED) | Withdrawal early access required |
 
 ### 404 Not Found
 
 | Code | Title |
 | ---- | ----- |
 | [`ACCOUNT_NOT_FOUND`](/developer-docs/api-errors/ACCOUNT_NOT_FOUND) | Account not found |
+| [`ACCOUNT_SIGNUP_NOT_FOUND`](/developer-docs/api-errors/ACCOUNT_SIGNUP_NOT_FOUND) | Account not found |
 | [`MARKET_CONVERSATION_NOT_FOUND`](/developer-docs/api-errors/MARKET_CONVERSATION_NOT_FOUND) | Market conversation not found |
 | [`MARKET_NOT_FOUND`](/developer-docs/api-errors/MARKET_NOT_FOUND) | Market not found |
 | [`MARKET_REQUEST_NOT_FOUND`](/developer-docs/api-errors/MARKET_REQUEST_NOT_FOUND) | Market request not found |
@@ -195,6 +208,8 @@ a realm boundary (for example between a worker and the main thread).
 | Code | Title |
 | ---- | ----- |
 | [`ACCOUNT_NOT_ACTIVE`](/developer-docs/api-errors/ACCOUNT_NOT_ACTIVE) | Account not active |
+| [`ACCOUNT_PROVISIONING`](/developer-docs/api-errors/ACCOUNT_PROVISIONING) | Account provisioning |
+| [`ACCOUNT_PROVISIONING_FAILED`](/developer-docs/api-errors/ACCOUNT_PROVISIONING_FAILED) | Account provisioning failed |
 | [`ACTIVE_KEY_LIMIT_REACHED`](/developer-docs/api-errors/ACTIVE_KEY_LIMIT_REACHED) | Active key limit reached |
 | [`CLIENT_REQUEST_ID_CONFLICT`](/developer-docs/api-errors/CLIENT_REQUEST_ID_CONFLICT) | Client request id conflict |
 | [`CONFIRMATION_EXPIRED`](/developer-docs/api-errors/CONFIRMATION_EXPIRED) | Confirmation expired |
@@ -228,7 +243,9 @@ a realm boundary (for example between a worker and the main thread).
 | [`SPENDING_LIMIT_EXCEEDED`](/developer-docs/api-errors/SPENDING_LIMIT_EXCEEDED) | Spending limit exceeded |
 | [`TRADE_NOT_AWAITING_CONFIRMATION`](/developer-docs/api-errors/TRADE_NOT_AWAITING_CONFIRMATION) | Trade not awaiting confirmation |
 | [`WALLET_DELEGATION_NOT_ENABLED`](/developer-docs/api-errors/WALLET_DELEGATION_NOT_ENABLED) | Wallet delegation not enabled |
+| [`WEBHOOK_NOT_CONFIGURED`](/developer-docs/api-errors/WEBHOOK_NOT_CONFIGURED) | Webhook not configured |
 | [`WITHDRAWALS_HELD`](/developer-docs/api-errors/WITHDRAWALS_HELD) | Withdrawals held |
+| [`WITHDRAWAL_WALLET_UNAVAILABLE`](/developer-docs/api-errors/WITHDRAWAL_WALLET_UNAVAILABLE) | Withdrawal wallet unavailable |
 
 ### 410 Gone
 
@@ -250,6 +267,7 @@ a realm boundary (for example between a worker and the main thread).
 | [`MARKET_REQUEST_SUBMIT_BLOCKED`](/developer-docs/api-errors/MARKET_REQUEST_SUBMIT_BLOCKED) | Market request cannot be submitted yet |
 | [`NO_POSITION`](/developer-docs/api-errors/NO_POSITION) | No position |
 | [`RECIPIENT_NOT_ALLOWED`](/developer-docs/api-errors/RECIPIENT_NOT_ALLOWED) | Recipient not allowed |
+| [`TERMS_VERSION_MISMATCH`](/developer-docs/api-errors/TERMS_VERSION_MISMATCH) | Terms version mismatch |
 | [`WITHDRAWAL_NETWORK_DISABLED`](/developer-docs/api-errors/WITHDRAWAL_NETWORK_DISABLED) | Withdrawal network disabled |
 
 ### 429 Too Many Requests
@@ -258,6 +276,7 @@ a realm boundary (for example between a worker and the main thread).
 | ---- | ----- |
 | [`MARKET_CREATION_DAILY_LIMIT_REACHED`](/developer-docs/api-errors/MARKET_CREATION_DAILY_LIMIT_REACHED) | Daily market creation limit reached |
 | [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED) | Too Many Requests |
+| [`SIGNUP_CAPACITY_REACHED`](/developer-docs/api-errors/SIGNUP_CAPACITY_REACHED) | Sign-up capacity reached |
 | [`TRADE_IN_FLIGHT_LIMIT_EXCEEDED`](/developer-docs/api-errors/TRADE_IN_FLIGHT_LIMIT_EXCEEDED) | Too many trades in flight |
 | [`WEBHOOK_REPLAY_LIMIT_REACHED`](/developer-docs/api-errors/WEBHOOK_REPLAY_LIMIT_REACHED) | Replay limit reached |
 | [`WEBHOOK_SECRET_ROTATION_COOLDOWN`](/developer-docs/api-errors/WEBHOOK_SECRET_ROTATION_COOLDOWN) | Rotation cooldown active |

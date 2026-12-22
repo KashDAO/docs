@@ -1,13 +1,13 @@
 ---
 title: 'Webhooks Overview'
-description: 'Receive trade lifecycle events at your endpoint: HMAC-signed, retried and replayable.'
+description: 'Receive trade, payout, withdrawal and security events at your endpoint: HMAC-signed, retried and replayable.'
 ---
 
-Webhooks tell your code when something happens to a trade: it needs confirmation, it completed on chain, it failed, or it was rejected. They replace polling `GET /v1/trades/{id}`.
+Webhooks tell your code when something happens to a trade (it needs confirmation, it completed on chain, it failed, or it was rejected), to your winnings (a position can be claimed, or a payout arrived), to a withdrawal from the account, or to the account's keys and secret. They replace polling.
 
 ## Setting it up
 
-Each API key can have a webhook URL. Set it on the key in the Kash web app under **Settings → API Keys**. Events for trades placed with that key are POSTed to that URL. The key's signing secret is shown once when it is created, and can be [rotated](/developer-docs/rest-api/webhooks/secret-rotation).
+Each API key can have a webhook URL. Set it on the key in the Kash web app under **Settings → API Keys**, or, for an agent account, with `webhookUrl` when you [issue or recover the key](/developer-docs/rest-api/endpoints/accounts) with the account secret. A key's URL is set once, when the key is created, and never changes. Events for trades placed with that key, and the account events below, are POSTed to that URL. The key's signing secret is shown once when it is created, and can be [rotated](/developer-docs/rest-api/webhooks/secret-rotation).
 
 The URL must be publicly reachable. Redirects are not followed, so register the final URL.
 
@@ -20,7 +20,75 @@ The URL must be publicly reachable. Redirects are not followed, so register the 
 | `trade.failed`                | The trade failed during execution. | `failed` |
 | `trade.rejected`              | The trade was refused before execution, for example by the daily spending cap or another risk check. | `rejected` |
 
-Partner keys also receive account, withdrawal and payout events. See [Partner webhooks](/developer-docs/partner-integration/webhooks).
+A partner key receives account, withdrawal and payout events for its partner accounts, with fields that name the account. See [Partner webhooks](/developer-docs/partner-integration/webhooks).
+
+### Account events (user keys)
+
+These go to the account's active keys that have a webhook URL, whichever key or screen caused them, so any of the account's processes hears about its money and its keys. A revoked or expired key receives none, with one exception: a `security.event` for a recovery also goes to the keys that recovery revoked. A `security.event` is not sent to the new key it is about. A partner key never receives `security.event`; its versions of the others are on [Partner webhooks](/developer-docs/partner-integration/webhooks).
+
+<Warning>
+**`constructEvent` in `@kashdao/sdk` up to 0.6.0 refuses these `withdrawal.*` events.** It knows only the partner form of them, which carries `accountId` and `externalId`, and throws `KashValidationError` for a delivery that is genuine. Check the signature with `kash.webhooks.verifySignature` and parse the body yourself, as in [the receiver below](#a-minimal-receiver). Do this even if your handler only wants trades: a key with a webhook URL receives these events too.
+</Warning>
+
+| Event | When |
+| ----- | ---- |
+| `position.claimable` | A market the account holds winning tokens in has resolved, or a market it holds tokens in was cancelled, and the position can now be claimed. |
+| `payout.completed` | Winnings or a refund arrived in the account, after a claim or paid out by Kash. |
+| `withdrawal.submitted` | A withdrawal from the account was accepted and queued, whether a key requested it or it was made in the Kash web app. |
+| `withdrawal.completed` | The USDC reached the destination. |
+| `withdrawal.failed` | The withdrawal ended without delivering. |
+| `security.event` | A key was issued or recovered with the account secret, or the account secret was rotated. |
+
+#### `position.claimable`
+
+Sent once per key for each market and `kind`, for Solana markets only. Claim each outcome listed with [`POST /v1/redemptions`](/developer-docs/rest-api/endpoints/portfolio-and-redemptions).
+
+| Field | Notes |
+| ----- | ----- |
+| `marketId` | |
+| `kind` | `resolved` for the winnings of a resolved market, `cancelled` for the refund of a cancelled one. |
+| `outcomes` | Every outcome of the market the account can claim: `[{ outcomeIndex, shares }]`. `shares` is the outcome tokens held, an 18-decimal integer string, not a USDC amount. |
+
+#### `payout.completed`
+
+Sent once per key for each payout.
+
+| Field | Notes |
+| ----- | ----- |
+| `payoutId` | |
+| `marketId` | |
+| `outcomeIndex` | |
+| `amountAtomic` | What arrived in the account, in atomic USDC, after any network fee. |
+| `chainRef` | For example `solana:mainnet-beta`. |
+| `transactionHash` | The transaction that paid it. |
+| `paidAt` | When it was paid. |
+
+#### `withdrawal.*`
+
+The [withdrawal](/developer-docs/rest-api/endpoints/withdrawals-and-deposits) as `GET /v1/withdrawals/{withdrawalId}` describes it:
+
+| Field | Notes |
+| ----- | ----- |
+| `withdrawalId` | |
+| `channel` | `user_api` when a key requested it, `app` when it was made in the web app. |
+| `apiKeyPrefix` | The requesting key's prefix; `null` for `app`. A prefix you do not recognise is a key you should revoke. For an agent account, [rotate the account secret](/developer-docs/rest-api/endpoints/accounts) first, or its holder can issue another key. |
+| `amountAtomic` | What left the balance. |
+| `deliveredAmountAtomic` | What arrived, once measured; otherwise `null`. |
+| `minimumDeliveredAtomic` | Through the bridge, the least the bridge guaranteed to deliver, once the withdrawal is handed to it; otherwise `null`, as it always is on Solana. |
+| `destination` | `{ network, address }`. |
+| `status` | `pending` on `withdrawal.submitted`, `completed` on `withdrawal.completed`, `failed` or `cancelled` on `withdrawal.failed`. |
+
+`withdrawal.submitted` adds `submittedAt`. `withdrawal.completed` adds `transactionHash`, `destinationTransactionHash` and `completedAt`. `withdrawal.failed` adds `errorCode` (`withdrawal_failed`, `bridge_refunded` or `bridge_failed`), `errorMessage` and `failedAt`.
+
+#### `security.event`
+
+| Field | Notes |
+| ----- | ----- |
+| `action` | `created` (a key was issued with the account secret), `recovered` (the account was recovered: every key revoked and one issued) or `account_secret_rotated`. |
+| `keyPrefix` | The new key's prefix; `null` for `account_secret_rotated`. |
+| `occurredAt` | When it happened. |
+
+If you did not cause it, someone else holds the account secret. At once, and in this order: [rotate the secret](/developer-docs/rest-api/endpoints/accounts), recover the account, then contact Kash support. The same events are listed by `GET /v1/account/security-events`.
 
 ## Envelope
 
@@ -110,7 +178,7 @@ Each trade also carries a `webhookDelivery` summary on `GET /v1/trades/{id}`.
 
 ```ts
 import express from 'express';
-import { KashClient, KashWebhookSignatureError } from '@kashdao/sdk';
+import { KashClient } from '@kashdao/sdk';
 
 const app = express();
 const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
@@ -119,17 +187,14 @@ app.post('/webhooks/kash',
   // Verify against the RAW body: re-serialised JSON will not match the signature.
   express.raw({ type: 'application/json' }),
   async (req, res) => {
-    let event;
-    try {
-      event = await kash.webhooks.constructEvent(
-        req.body.toString('utf8'),
-        req.header('x-kash-signature') ?? '',
-        process.env.KASH_WEBHOOK_SECRET!,
-      );
-    } catch (err) {
-      if (err instanceof KashWebhookSignatureError) return res.status(401).send('bad signature');
-      throw err;
-    }
+    const body = req.body.toString('utf8');
+    const { valid } = await kash.webhooks.verifySignature(
+      body,
+      req.header('x-kash-signature') ?? '',
+      process.env.KASH_WEBHOOK_SECRET!,
+    );
+    if (!valid) return res.status(401).send('bad signature');
+    const event = JSON.parse(body); // the envelope above
 
     if (await alreadyProcessed(event.id)) return res.status(200).send('ok');
 
@@ -138,6 +203,11 @@ app.post('/webhooks/kash',
       case 'trade.completed':             /* … */ break;
       case 'trade.failed':                /* … */ break;
       case 'trade.rejected':              /* … */ break;
+      case 'position.claimable':          /* … */ break;
+      case 'payout.completed':            /* … */ break;
+      case 'withdrawal.completed':        /* … */ break;
+      case 'security.event':              /* … */ break;
+      default:                            break; // a type you do not handle: acknowledge it
     }
     await markProcessed(event.id);
     res.status(200).send('ok');

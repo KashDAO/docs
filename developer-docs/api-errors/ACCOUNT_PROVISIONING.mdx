@@ -1,0 +1,22 @@
+---
+title: 'ACCOUNT_PROVISIONING'
+description: 'HTTP 409: Account provisioning'
+---
+
+**HTTP status:** 409 · **Title:** "Account provisioning"
+
+## When it fires
+
+You asked to issue, recover or revoke a key, or to rotate the account secret, with the right account secret while Kash is still creating the account. Nothing was written.
+
+## Why it happens
+
+`POST /v1/accounts` answers `202` as soon as the sign-up is recorded. Kash then creates the account and its wallet, usually within a minute.
+
+## How to fix
+
+- Wait for the number of seconds in the `Retry-After` header (12), then send the same request again, with the same `Idempotency-Key` where the route takes one.
+
+## Related codes
+
+- [`ACCOUNT_PROVISIONING_FAILED`](/developer-docs/api-errors/ACCOUNT_PROVISIONING_FAILED): the account could not be created

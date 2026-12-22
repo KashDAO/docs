@@ -12,8 +12,8 @@ Your key's tier sets its limits. Read the live values from the `X-RateLimit-*` h
 A tier sets four independent limits:
 
 - **Request rate.** Requests per minute. Exceeding it returns `429 RATE_LIMIT_EXCEEDED`.
-- **Per-trade cap.** The USDC amount of one trade. A larger trade is refused at once with `409 SPENDING_LIMIT_EXCEEDED`.
-- **Daily spend cap.** Total USDC bought through the key since 00:00 UTC. This is checked after the trade is accepted: a buy that would exceed it moves to `rejected` and fires a `trade.rejected` webhook. Sells do not count against it.
+- **Per-trade cap.** The USDC amount of one trade, buys and sells alike. A larger trade is refused at once with `409 SPENDING_LIMIT_EXCEEDED`.
+- **Daily spend cap.** Total `amount` of the trades asked for through the key since 00:00 UTC, sells included; trades that were rejected or failed do not count. This is checked after the trade is accepted: a buy that would exceed it moves to `rejected` and fires a `trade.rejected` webhook. A sell is never refused by this cap, but it uses up what is left for later buys.
 - **High-value confirmation.** On tiers that have one, a trade at or above the threshold returns `202 Accepted` with `confirmation: { token, expiresAt }`. Release it before `expiresAt` with `POST /v1/trades/{id}/confirm`. This gives your system a chance to stop a runaway bot before it commits a large trade.
 
 There is also a cap on **unfinished trades** per account: a new trade while the account already has its tier's maximum in flight is refused with `429 TRADE_IN_FLIGHT_LIMIT_EXCEEDED` and a short `Retry-After`.
@@ -41,6 +41,17 @@ The [market creation](/developer-docs/rest-api/market-creation) routes (preview)
 - **Daily submission limits**, per user and per key, counted from 00:00 UTC. At a limit the submit is refused with [`429 MARKET_CREATION_DAILY_LIMIT_REACHED`](/developer-docs/api-errors/MARKET_CREATION_DAILY_LIMIT_REACHED), nothing is written, and `Retry-After` is the number of seconds until 00:00 UTC. A user's count is shared between their own key and the partner acting for them, and a replay is never counted again. The limits depend on your key's tier and are not published.
 
 The TypeScript SDK waits out a `Retry-After` up to its `retryAfterMaxMs` (60 seconds by default) and throws a longer one at once, so a daily limit reaches your code as `KashRateLimitError` with `retryAfterSeconds`.
+
+## Agent account limits
+
+The [agent account routes](/developer-docs/rest-api/endpoints/accounts) take no API key, so they are counted per client (an IPv4 address, or an IPv6 /64):
+
+- **3 sign-ups a minute per client** (`POST /v1/accounts`).
+- **20 requests a minute per client** to the account-secret routes together: issue, recover, revoke and rotate.
+- **5 issue, recover and rotate requests a minute per account**, counted once the account secret matches. A `409 ACCOUNT_PROVISIONING` answer counts too, so wait the `Retry-After` it gives (12 seconds) before asking again; at that pace a waiting agent spends at most 5 a minute and the budget refills. Revoking does not count here.
+- **An hourly limit on new accounts** for everyone together. At it, a sign-up is refused with [`429 SIGNUP_CAPACITY_REACHED`](/developer-docs/api-errors/SIGNUP_CAPACITY_REACHED) and a `Retry-After` header. A retry of a sign-up already accepted is answered from it and never meets this limit.
+
+Past a per-client or per-account limit the request is refused with `429 RATE_LIMIT_EXCEEDED` and a `Retry-After` header. These limits fail closed: if the rate limiter cannot be reached, the request is refused with `503 RATE_LIMIT_UNAVAILABLE`. Once the agent holds a key, the limits of its key's tier apply as above, withdrawals and deposit reads included: a withdrawal draws from the write budget, its quote and the withdrawal and deposit reads from the read budget.
 
 ## Response headers
 
@@ -93,7 +104,7 @@ Separately from rate limiting, an individual route can be temporarily unavailabl
 - **Use conditional requests** for polling. A `304 Not Modified` still counts as a request, but it is cheap. See [ETags](/developer-docs/rest-api/etags).
 - **Prefer webhooks to polling** trade status.
 - **Cache quotes briefly.** Quote responses carry a short `Cache-Control` max-age.
-- **Use the SDK.** It honours `Retry-After` with exponential backoff and jitter, and sends an idempotency key on writes so retries are safe.
+- **Use the SDK.** It honours `Retry-After` with exponential backoff and jitter, and its own retries inside one call never place a second trade. To retry an order yourself, send the same `clientRequestId` each time: an `idempotencyKey` alone is not enough. See [Idempotency](/developer-docs/rest-api/idempotency#using-both).
 
 ## Upgrading your tier
 

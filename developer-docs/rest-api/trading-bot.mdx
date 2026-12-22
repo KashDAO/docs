@@ -16,7 +16,7 @@ Building on the **self-orchestrated** surface instead — you run your own signe
 A long-running loop that:
 
 1. Reads a market and quotes a position size.
-2. Places a trade with an idempotency key (safe to retry).
+2. Places a trade with your own order id (safe to retry).
 3. Confirms the trade if it trips the high-value gate.
 4. Learns the outcome asynchronously via a signed webhook (or by polling).
 5. Tracks open positions.
@@ -24,14 +24,14 @@ A long-running loop that:
 
 ## 1. Prerequisites
 
-- A Kash web app account — sign up in the [Kash web app](https://app.kash.bot).
-- An **API key** with these scopes (see [Authentication](/developer-docs/rest-api/authentication)): `markets:read`, `markets:quote`, `trades:read`, `trades:write`, `portfolio:read`, `webhooks:manage`. Keys are created in the web app (**Settings → API Keys**, mode `Test` for staging) and shown once — capture the plaintext. A `kash_test_*` key targets staging automatically.
+- A Kash account. For staging, sign up in the web app at [staging.kash.bot](https://staging.kash.bot); for production, at [app.kash.bot](https://app.kash.bot). Software can also create its own account with no browser: see the [agent quick start](/developer-docs/rest-api/agent-quickstart).
+- An **API key** with these scopes (see [Authentication](/developer-docs/rest-api/authentication)): `markets:read`, `markets:quote`, `trades:read`, `trades:write`, `portfolio:read`, `webhooks:manage`. Create the key in the web app (**Settings → API Keys**, mode `Test` for staging) and set its webhook URL there. An agent account issues its key with the account secret, and sends `webhookUrl` in that request. The key and its webhook secret are shown once, so save both. A `kash_test_*` key targets staging automatically.
 - Node 22+.
 
 ```bash
 npm i @kashdao/sdk
 export KASH_API_KEY="kash_test_…"        # staging key
-export KASH_WEBHOOK_SECRET="whsec_…"     # from the app, for step 6
+export KASH_WEBHOOK_SECRET="whsec_…"     # shown with the key, for step 6
 ```
 
 ## 2. Construct the client
@@ -66,21 +66,26 @@ console.log('would receive', quote.tokensOut, 'tokens at', quote.effectivePrice)
 
 ## 4. Place a trade (idempotent)
 
-Pass an `idempotencyKey`: if the request times out and your bot retries, you get the **same** trade back rather than a duplicate. The response carries `idempotent: true` when it's a replay. (Without one, the SDK auto-generates a key per call, which protects its own retries but not a retry in your code.) `amount` is a USDC decimal string.
+Use one `clientRequestId` for each order, and store it before you send. If the request times out and your bot retries with the same `clientRequestId` and body, you get the **same** trade back rather than a duplicate, with no time limit. The response carries `idempotent: true` when it's a replay. An idempotency key alone is not enough for trades: Kash forgets it after an error answer, even one sent after the trade was recorded. (Without a `clientRequestId`, the SDK generates one per call, which protects its own retries but not a retry in your code.) `amount` is a USDC decimal string.
 
 ```ts
-import { randomUUID } from 'node:crypto';
+// Your own id for this order, saved with the order before you send. Reuse it on every
+// retry and after a restart; choose a new one for each new order.
+const clientRequestId = 'momentum-order-1';
 
-const trade = await kash.trades.create(
-  { marketId: market.id, outcomeIndex: 0, side: 'buy', amount: '10' },
-  { idempotencyKey: randomUUID() },
-);
+const trade = await kash.trades.create({
+  marketId: market.id,
+  outcomeIndex: 0,
+  side: 'buy',
+  amount: '10',
+  clientRequestId,
+});
 
 console.log(trade.id, trade.status, trade.idempotent ? '(replayed)' : '(new)');
 ```
 
 <Tip>
-Reuse the **same** `idempotencyKey` for a given logical order across retries; generate a **new** one for each distinct order. See [Idempotency](/developer-docs/rest-api/idempotency).
+Reuse the **same** `clientRequestId` for a given order on every retry, including after a restart of your bot; generate a **new** one for each distinct order. See [Idempotency](/developer-docs/rest-api/idempotency).
 </Tip>
 
 ## 5. Confirm high-value trades
@@ -107,27 +112,29 @@ const app = express();
 app.post('/webhooks/kash', express.raw({ type: 'application/json' }), async (req, res) => {
   const raw = req.body.toString('utf8');
   const signature = req.header('X-Kash-Signature') ?? '';
-  const eventId = req.header('X-Kash-Event-Id') ?? '';
 
-  let event;
-  try {
-    // Verifies the HMAC signature + 5-minute timestamp window, then parses. Throws on a bad signature.
-    event = await kash.webhooks.constructEvent(raw, signature, process.env.KASH_WEBHOOK_SECRET!);
-  } catch (err) {
-    return res.status(401).send('invalid signature'); // 401 is retried; 400 would drop the event for good
-  }
+  // Checks the HMAC signature and the 5-minute timestamp window.
+  const { valid } = await kash.webhooks.verifySignature(raw, signature, process.env.KASH_WEBHOOK_SECRET!);
+  if (!valid) return res.status(401).send('invalid signature'); // 401 is retried; 400 would drop the event for good
+  const event = JSON.parse(raw); // { id, type, apiVersion, createdAt, data }
 
-  if (alreadyProcessed(eventId)) return res.status(200).send('dup');  // your idempotency store
+  if (alreadyProcessed(event.id)) return res.status(200).send('dup');  // your idempotency store
 
   switch (event.type) {
     case 'trade.completed': /* event.data.txHash = Solana signature */ break;
     case 'trade.failed':
     case 'trade.rejected': /* surface + retry policy */ break;
     case 'trade.confirmation-required': /* call kash.trades.confirm */ break;
+    case 'withdrawal.submitted':
+    case 'withdrawal.completed':
+    case 'withdrawal.failed': /* USDC leaving the account */ break;
+    default: break; // a type you do not handle: acknowledge it
   }
   res.status(200).send('ok');   // 2xx fast; do slow work out of band
 });
 ```
+
+Your key also receives the account's `position.claimable`, `payout.completed`, `withdrawal.*` and `security.event` events. The sample parses the body itself because `constructEvent`, in `@kashdao/sdk` up to 0.6.0, throws on the `withdrawal.*` events a user key receives: see [Account events](/developer-docs/rest-api/webhooks/overview#account-events-user-keys).
 
 Prefer webhooks in production. For a script or a quick test, **poll** instead:
 
@@ -169,7 +176,7 @@ try {
 }
 ```
 
-It uses your `trades:write` scope and is idempotent: one open claim per `(market, outcome)`, and a repeat returns the original request with `idempotent: true`. There is **no** redemption webhook. See the [`POSITION_NOT_CLAIMABLE`](/developer-docs/api-errors/POSITION_NOT_CLAIMABLE) and [`REDEMPTIONS_NOT_ENABLED`](/developer-docs/api-errors/REDEMPTIONS_NOT_ENABLED) codes.
+It uses your `trades:write` scope and is idempotent: one open claim per `(market, outcome)`, and a repeat returns the original request with `idempotent: true`. To follow it by webhook, handle [`position.claimable`](/developer-docs/rest-api/webhooks/overview#position-claimable), sent when a market you hold can be claimed, and [`payout.completed`](/developer-docs/rest-api/webhooks/overview#payout-completed), sent when the USDC has arrived. See the [`POSITION_NOT_CLAIMABLE`](/developer-docs/api-errors/POSITION_NOT_CLAIMABLE) and [`REDEMPTIONS_NOT_ENABLED`](/developer-docs/api-errors/REDEMPTIONS_NOT_ENABLED) codes.
 
 ## 9. Handle errors and rate limits
 
@@ -185,7 +192,7 @@ import {
 } from '@kashdao/sdk';
 
 try {
-  await kash.trades.create(/* … */);
+  await kash.trades.create({ /* … */ clientRequestId });   // the order's saved id, the same on every retry
 } catch (err) {
   if (err instanceof KashRateLimitError) {
     await sleep((err.retryAfterSeconds ?? 1) * 1000);   // seconds; undefined if no Retry-After

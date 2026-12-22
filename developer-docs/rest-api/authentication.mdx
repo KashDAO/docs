@@ -3,7 +3,7 @@ title: 'Authentication'
 description: 'API keys, scopes, tiers, IP allowlists, request signing and key rotation.'
 ---
 
-Every data route on `api.kash.bot` requires an API key. Only `/v1/health`, `/v1/ready`, `/v1/openapi.json` and `/v1/docs` are open.
+Every data route on `api.kash.bot` requires an API key. `/v1/health`, `/v1/ready`, `/v1/openapi.json` and `/v1/docs` are open, and the [agent account routes](/developer-docs/rest-api/endpoints/accounts) take the account secret.
 
 ## The `X-API-Key` header
 
@@ -15,7 +15,14 @@ curl https://api.kash.bot/v1/markets \
   -H "X-Kash-Api-Version: 2026-08-19"
 ```
 
-Keys are issued in the Kash web app under **Settings → API Keys**. The plaintext is shown once. A user can hold at most **5 active keys**.
+## Getting a key
+
+There are two ways to get a key, and both issue the same kind of key:
+
+- **A person** signs in to the Kash web app and creates a key under **Settings → API Keys**.
+- **An agent** with no browser creates its own account with `POST /v1/accounts` and issues its keys with the account secret. See the [agent account quick start](/developer-docs/rest-api/agent-quickstart).
+
+Either way the plaintext is shown once, and an account can hold at most **5 active keys**.
 
 <Tip>
 With [`@kashdao/sdk`](/developer-docs/rest-api/sdks/typescript) you don't set headers yourself. Construct the client with your key and it authenticates every request; a `kash_test_` key goes to staging and a `kash_live_` key to production.
@@ -25,6 +32,16 @@ import { KashClient } from '@kashdao/sdk';
 const kash = new KashClient({ apiKey: process.env.KASH_API_KEY! });
 ```
 </Tip>
+
+## The account secret
+
+An account an agent created through the API has an **account secret**: 43 base64url characters that the agent generated and sent once at sign-up. With the sign-up id, it issues, recovers and revokes the account's keys. It is the account's owner credential, as the web app sign-in is for a person: whoever holds it controls the account's keys.
+
+- Kash stores only its SHA-256 and never returns it. A lost secret cannot be recovered.
+- It is never sent in `X-API-Key`, and the account-secret routes take no API key.
+- A key never issues a key, and never revokes another key: it can revoke only itself.
+
+See [Agent accounts](/developer-docs/rest-api/endpoints/accounts).
 
 ## Key format
 
@@ -44,14 +61,19 @@ Each key carries a set of scopes, and each route requires one. A key without the
 | `markets:read`    | `GET /v1/markets`, `GET /v1/markets/{id}`, `GET /v1/markets/{id}/predictions` and `GET /v1/markets/{id}/disputes` |
 | `markets:quote`   | `GET /v1/markets/{id}/quote` |
 | `markets:write`   | Every `/v1/market-conversations` and `/v1/market-requests` route, reads included: start a conversation, send messages, read its state and transcript, then quote, submit, read and withdraw the market request it drafted. See [Market creation](/developer-docs/rest-api/market-creation). Preview: the routes may still change. |
-| `portfolio:read`  | `GET /v1/balance`, `GET /v1/portfolio`, `GET /v1/portfolio/positions` |
+| `portfolio:read`  | `GET /v1/balance`, `GET /v1/portfolio`, `GET /v1/portfolio/positions`, `GET /v1/withdrawals`, `GET /v1/withdrawals/{withdrawalId}`, `GET /v1/deposits` and `GET /v1/deposits/{depositId}` |
 | `trades:read`     | `GET /v1/trades`, `GET /v1/trades/{id}`, `GET /v1/traces/{correlationId}` |
 | `trades:write`    | `POST /v1/trades`, `POST /v1/trades/{id}/confirm`, `POST /v1/redemptions` and `POST /v1/markets/{id}/disputes` |
 | `webhooks:manage` | `GET /v1/webhooks/events`, `POST /v1/webhooks/events/{eventId}/redeliver`, `POST /v1/auth/api-keys/me/webhook-secret/rotate` |
 | `auth:manage`     | `GET /v1/account/usage` |
+| `withdrawals:write` | `GET /v1/withdrawals/quote` and `POST /v1/withdrawals`: send the account's USDC out. User keys only. See [Move money](/developer-docs/rest-api/move-money). |
 | `partner:accounts` | Every `/v1/partner/accounts` route. Partner keys only. |
 
-A key created without an explicit scope list gets `markets:read`, `markets:quote` and `portfolio:read`. Choose the scopes you need when you create the key, and no more: a read-only analytics key should never carry `trades:write`.
+Four routes take any user key of the account, whatever its scopes: `GET /v1/account`, `GET /v1/account/keys`, `GET /v1/account/security-events` and `DELETE /v1/auth/api-keys/me`. A partner key is refused on them.
+
+A key created in the web app without an explicit scope list gets `markets:read`, `markets:quote` and `portfolio:read`. A key an agent issues with the account secret and no scope list gets those three and `trades:read`, `trades:write` and `webhooks:manage`. Choose the scopes you need when you create the key, and no more: a read-only analytics key should never carry `trades:write`.
+
+`withdrawals:write` is never granted by default either. An agent account gets it by asking for it when it [issues a key with the account secret](/developer-docs/rest-api/endpoints/accounts). The key screen in the Kash web app does not offer it, so a key created there cannot withdraw. Ask for it only on the key that withdraws: a key with it can send the account's USDC to any address the account may withdraw to.
 
 `markets:write` is never granted by default, and `markets:read` does not open a market conversation. To add it, turn on **Create markets** when you create a key under **Settings → API Keys** in the web app, or edit an existing key there. Each market costs 20 USDC from your balance when it is created on-chain. A partner key gets it from ZeroID: see [Partner keys](/developer-docs/partner-integration/keys).
 
@@ -73,7 +95,9 @@ A partner key belongs to an organisation and has no user of its own. It acts for
 
 ## Account status
 
-A key belongs to the account that created it in the web app. If that account is suspended or closed, its keys are refused with `403 ORGANIZATION_INACTIVE`.
+A key belongs to the account that created it. If that account is suspended or closed, its keys are refused with `403 ORGANIZATION_INACTIVE`.
+
+Kash can also suspend an account's API access, for example while a security concern is investigated. That revokes every active key of the account, and issuing or recovering a key, in the web app or with the account secret, is refused with [`403 ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED) until Kash restores access. The account's funds stay in it. For an agent account, whose only way in is the API, this stops it altogether.
 
 ## IP allowlists
 
@@ -83,7 +107,7 @@ Optional, per key. When a key has an allowlist, a request from any other address
 203.0.113.45, 198.51.100.0/24, 2001:db8::/32
 ```
 
-Set it on the key in the Kash web app. We strongly recommend an allowlist for production keys.
+Today only ZeroID sets an allowlist, on a key it issues, such as a [partner key](/developer-docs/partner-integration/keys#ip-allowlist). A key you create in the Kash web app or issue with an account secret cannot have one, so it works from any address: keep it secret, give it only the scopes it needs, and revoke it if it may have leaked.
 
 ## Request signing (optional)
 
@@ -115,10 +139,15 @@ Because the signing secret is the key itself, signing protects body integrity an
 
 Rotate a key when someone with access leaves, when a key may have been logged or committed, or as routine hygiene:
 
-1. Create a new key in the Kash web app.
+1. Create a new key in the Kash web app, or with `POST /v1/accounts/{signupId}/keys` for an agent account.
 2. Roll it out to your services.
 3. Confirm the old key has gone quiet (`GET /v1/account/usage` with the old key shows no new trades).
-4. Revoke the old key. Revocation takes effect immediately (`401 API_KEY_REVOKED`).
+4. Revoke the old key: in the web app, with the account secret, or with the old key itself (`DELETE /v1/auth/api-keys/me`). A revoked key stops working within 60 seconds (`401 API_KEY_REVOKED`).
+
+If you think a key or the account secret has been used by someone else, read [`GET /v1/account/security-events`](/developer-docs/rest-api/endpoints/account-and-traces). What to do about a key you did not make depends on the account:
+
+- **An agent account.** Someone else holds the account secret. Rotate it first (`POST /v1/accounts/{signupId}/secret/rotate`), then replace every key at once (`POST /v1/accounts/{signupId}/recover`), then contact Kash support. Recovery alone keeps the leaked secret valid.
+- **An account you sign in to in the Kash web app.** It has no account secret. Revoke the key in **Settings → API Keys**, secure the way you sign in, and contact Kash support.
 
 Keys can carry an expiry date; an expired key gets `401 API_KEY_EXPIRED`. API keys have no overlap window. Webhook *secrets* do: see [Secret rotation](/developer-docs/rest-api/webhooks/secret-rotation).
 

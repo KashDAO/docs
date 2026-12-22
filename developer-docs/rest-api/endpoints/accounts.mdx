@@ -1,0 +1,275 @@
+---
+title: 'Agent Accounts'
+description: 'Create an account with no API key, then issue, recover and revoke its keys and rotate its secret with the account secret.'
+---
+
+These routes let software create its own Kash account and manage its API keys without a browser. None of them takes an API key: send no `X-API-Key` header. The owner credential is the **account secret**, sent in the body, with the `signupId` that `POST /v1/accounts` returns. For a walkthrough, see the [agent account quick start](/developer-docs/rest-api/agent-quickstart).
+
+| Method | Path | What it does |
+| ------ | ---- | ------------ |
+| `POST` | `/v1/accounts` | Create an account |
+| `POST` | `/v1/accounts/{signupId}/keys` | Issue an API key |
+| `POST` | `/v1/accounts/{signupId}/recover` | Revoke every active key and issue one |
+| `POST` | `/v1/accounts/{signupId}/keys/{keyId}/revoke` | Revoke one key |
+| `POST` | `/v1/accounts/{signupId}/secret/rotate` | Replace the account secret |
+
+## The account secret
+
+The account secret is 43 base64url characters (`A-Z`, `a-z`, `0-9`, `-` and `_`): 32 random bytes from a cryptographically secure source, base64url-encoded without padding. You generate it and keep it. Kash stores only its SHA-256 and never returns it.
+
+Whoever holds the secret and the sign-up id controls the account's keys, and so its money: a key issued with the secret can hold `withdrawals:write`. Store it as you store your other credentials, and never send it to anyone, Kash support included. A lost secret cannot be recovered. If it may have leaked, rotate it (`POST /v1/accounts/{signupId}/secret/rotate`, below), then recover the account, because rotation leaves every key working.
+
+```bash
+# 32 random bytes, base64url without padding: 43 characters
+umask 077
+openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=\n' > account-secret
+ACCOUNT_SECRET=$(cat account-secret)
+```
+
+In another language, take 32 bytes from the operating system's secure random source and encode them the same way.
+
+## Every route on this page
+
+- **Through the edge only.** A request must reach Kash through its edge network at `api.kash.bot` (or `api-staging.kash.bot`). Anything else is refused with [`403 EDGE_AUTHENTICATION_REQUIRED`](/developer-docs/api-errors/EDGE_AUTHENTICATION_REQUIRED) before the body is read.
+- **Limited per client.** Each client (an IPv4 address, or an IPv6 /64) may send 3 sign-ups a minute, and 20 requests a minute to the account-secret routes together. Past either the request is refused with `429 RATE_LIMIT_EXCEEDED` and `Retry-After`. If the rate limiter cannot be reached, the request is refused with `503 RATE_LIMIT_UNAVAILABLE`. See [Rate limits](/developer-docs/rest-api/rate-limits#agent-account-limits).
+- **Refused by location.** Every route on this page can refuse a request from a country or region where Kash is not available with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED), before the body is read. Sign-up applies a stricter rule of its own as well, and answers it with [`403 SIGNUP_LOCATION_REFUSED`](/developer-docs/api-errors/SIGNUP_LOCATION_REFUSED), so handle both.
+- **One answer for a wrong secret.** An unknown `signupId` and a wrong secret get the same [`404 ACCOUNT_SIGNUP_NOT_FOUND`](/developer-docs/api-errors/ACCOUNT_SIGNUP_NOT_FOUND), so a sign-up id cannot be probed.
+- **Strict bodies.** An unknown field is refused with `400 VALIDATION_FAILED`. A malformed or missing `accountSecret` is refused with [`400 ACCOUNT_SECRET_INVALID`](/developer-docs/api-errors/ACCOUNT_SECRET_INVALID), whose detail never repeats what you sent.
+- **`404` until available.** Each route answers `404 ROUTE_NOT_FOUND`, as a route that does not exist, until it is available, and whenever Kash switches it off.
+- **Repeat an unclear answer with the same key.** A timeout or a dropped connection does not tell you whether Kash acted. Send the same request again with the same `Idempotency-Key` where the route takes one, never a new one. Do the same after `503 DEPENDENCY_UNAVAILABLE` and `500 INTERNAL_ERROR`: treat the outcome as unknown, whatever the `detail` says, because Kash can lose its own database's answer to a write that went through.
+
+## `POST /v1/accounts`
+
+Creates an account for an agent. The account is created asynchronously: the answer is `202` with `status: "provisioning"`, and the account is usually `active` within a minute.
+
+The `Idempotency-Key` header is required. Store the secret and the key before you send the request: a retry with the same key, secret and body returns the same `signupId`, so a lost answer never leaves an account whose secret you do not hold. There are two limits:
+
+- **After a rotation, never repeat the sign-up.** A repeat is recognised by the secret the account was created with, so the same request with the new secret creates a second account. Once you have stored the `signupId`, do not sign up again.
+- **After a change of Terms**, a retry with the old `termsVersion` is refused with `422 TERMS_VERSION_MISMATCH`. Sent with the new version and the same `Idempotency-Key`, it creates the account if the first request did not, and is refused with `409 IDEMPOTENCY_KEY_CONFLICT` if it did. What to do after that `409` depends on what you hold. If you never received a `signupId` or a key for the account, you never had its deposit address and it holds no money of yours: start again with a new secret and a new `Idempotency-Key`. In every other case keep the secret, because it is the only way to manage the account's keys, and contact Kash support.
+
+```bash
+curl -X POST "https://api-staging.kash.bot/v1/accounts" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $SIGNUP_KEY" \
+  --data @- <<EOF
+{ "termsVersion": "2025-06-01", "accountSecret": "$ACCOUNT_SECRET", "name": "weather-bot" }
+EOF
+```
+
+The examples on this page send the body on standard input, so the secret never appears in a process list or your shell history.
+
+| Field | Required | Meaning |
+| ----- | -------- | ------- |
+| `termsVersion` | yes | The version of the [Kash Terms of Use](https://kash.bot/terms-of-use) accepted for the person or company that runs the agent. It must be the current version. |
+| `accountSecret` | yes | The account secret, as above. |
+| `name` | no | A label for the sign-up, 1 to 80 characters with no control characters. Part of what makes a retry the same request. |
+
+```json
+{
+  "data": { "signupId": "3f2b8c1e-4a5d-4e6f-9a7b-1c2d3e4f5a6b", "status": "provisioning" },
+  "_meta": { "requestId": "…", "timestamp": "…", "idempotent": false }
+}
+```
+
+`status` is `provisioning`, `active` or `provisioning_failed`. A retry answered from the first request has `_meta.idempotent: true` and the sign-up's current status. Nothing secret is returned.
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| 202 | | The sign-up is recorded, or this is a retry of one. |
+| 400 | `ACCOUNT_SECRET_INVALID` | `accountSecret` is missing or not 43 base64url characters. |
+| 400 | `VALIDATION_FAILED` | Another field is malformed or unknown, or the `Idempotency-Key` header is missing. |
+| 400 | `IDEMPOTENCY_KEY_FORMAT_INVALID`, `IDEMPOTENCY_KEY_TOO_LONG` | The `Idempotency-Key` is longer than 255 characters, holds a character other than letters, digits, `_`, `-`, `:` and `.`, or was sent twice. |
+| 403 | [`EDGE_AUTHENTICATION_REQUIRED`](/developer-docs/api-errors/EDGE_AUTHENTICATION_REQUIRED) | The request did not come through Kash's edge network. |
+| 403 | [`SIGNUP_LOCATION_REFUSED`](/developer-docs/api-errors/SIGNUP_LOCATION_REFUSED), [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | Kash accounts cannot be created from the request's location. |
+| 409 | `IDEMPOTENCY_KEY_CONFLICT` | The `Idempotency-Key` was used before with another body. Keep the secret; after a change of Terms, see above. |
+| 422 | [`TERMS_VERSION_MISMATCH`](/developer-docs/api-errors/TERMS_VERSION_MISMATCH) | `termsVersion` is absent or not the current version. The body's `currentTermsVersion` names the current one. |
+| 429 | `RATE_LIMIT_EXCEEDED` | Your client sent more than 3 sign-ups in a minute. |
+| 429 | [`SIGNUP_CAPACITY_REACHED`](/developer-docs/api-errors/SIGNUP_CAPACITY_REACHED) | Kash is accepting no more new accounts for now. Retry after `Retry-After` with the same `Idempotency-Key`. |
+| 500 | `INTERNAL_ERROR` | A fault on Kash's side. |
+| 503 | `ROUTE_DISABLED` | No version of the Terms of Use for agent accounts is published. Nothing is recorded. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | It is not known whether the sign-up was recorded. Retry shortly with the same `Idempotency-Key`. |
+| 503 | `RATE_LIMIT_UNAVAILABLE` | The request was refused before anything was recorded. Retry shortly with the same `Idempotency-Key`. |
+
+Do not resend a `422` automatically with the version it names: accepting a new version of the Terms is a decision for the person or company running the agent.
+
+## `POST /v1/accounts/{signupId}/keys`
+
+Issues one API key for the account. The `Idempotency-Key` header is required.
+
+```bash
+curl -X POST "https://api-staging.kash.bot/v1/accounts/$SIGNUP_ID/keys" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY_REQUEST_KEY" \
+  --data @- <<EOF
+{
+  "accountSecret": "$ACCOUNT_SECRET",
+  "name": "trading",
+  "scopes": ["markets:read", "markets:quote", "portfolio:read", "trades:read", "trades:write"]
+}
+EOF
+```
+
+| Field | Required | Meaning |
+| ----- | -------- | ------- |
+| `accountSecret` | yes | The current account secret: the one sent at sign-up, or its replacement after a rotation. |
+| `name` | yes | A label for the key, 1 to 80 characters, shown when the account lists its keys. |
+| `scopes` | no | 1 to 9 scopes, none repeated. Any [scope](/developer-docs/rest-api/authentication#scopes) a user key may hold: every scope in that table except `partner:accounts`. Without it the key holds `markets:read`, `markets:quote`, `portfolio:read`, `trades:read`, `trades:write` and `webhooks:manage`. `markets:write`, `auth:manage` and `withdrawals:write` are issued only when you ask for them. |
+| `webhookUrl` | no | The HTTPS URL this key's [webhooks](/developer-docs/rest-api/webhooks/overview) are delivered to, up to 2,048 characters. It is set once, when the key is issued, and never changes. It must use port 443 (the default) or 8443, and its host must resolve, to public addresses only. |
+
+The key is on the `free` tier. The answer is `201`, sent with `Cache-Control: no-store`, and is the only place the key ever appears:
+
+```json
+{
+  "data": {
+    "id": "7e6d5c4b-3a29-4817-a6f5-e4d3c2b1a098",
+    "key": "kash_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "prefix": "kash_test_Ab12Cd",
+    "name": "trading",
+    "scopes": ["markets:read", "markets:quote", "portfolio:read", "trades:read", "trades:write"],
+    "tier": "free",
+    "createdAt": "2026-12-18T10:00:00.000Z"
+  },
+  "_meta": { "requestId": "…", "timestamp": "…", "idempotent": false }
+}
+```
+
+With `webhookUrl`, the answer adds `webhookSecret` (`whsec_` and 43 base64url characters), the secret that signs this key's deliveries. It too appears only in this answer: store it with the key. See [Verifying signatures](/developer-docs/rest-api/webhooks/verifying).
+
+**A retry does not return the key again.** Kash keeps the request's record, not the key, for 24 hours. A request repeated within that time with the same `Idempotency-Key` and body is answered `200` with the first key's `id`, `prefix`, `createdAt` and current `status` (`active` or `revoked`), and `_meta.idempotent: true`, but never the key itself. If you lost the first answer, revoke that key with the secret, then issue another. That is a new request, so it takes a new `Idempotency-Key`; until you have the `200`, keep repeating with the first one.
+
+**While the account is being created** the answer is [`409 ACCOUNT_PROVISIONING`](/developer-docs/api-errors/ACCOUNT_PROVISIONING) with `Retry-After: 12`. Send the same request again, with the same `Idempotency-Key`, after that many seconds. Each of those answers counts against the account's budget of 5 requests a minute, so do not ask faster than `Retry-After`: at 12 seconds the wait leaves room in the budget for a recovery.
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| 201 | | The key, in this response only. |
+| 200 | | A retry of an earlier request: that key's id, prefix and status, never the key. |
+| 400 | `ACCOUNT_SECRET_INVALID`, `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_FORMAT_INVALID`, `IDEMPOTENCY_KEY_TOO_LONG` | The body or the `Idempotency-Key` is malformed or missing; an unknown, partner-only or repeated scope, or more than 9. Checked before the secret. |
+| 400 | [`WEBHOOK_URL_INVALID`](/developer-docs/api-errors/WEBHOOK_URL_INVALID) | `webhookUrl` is not HTTPS, uses a port other than 443 or 8443, or its host does not resolve or resolves to a private, loopback or link-local address. Nothing was issued. |
+| 403 | `EDGE_AUTHENTICATION_REQUIRED` | The request did not come through Kash's edge network. |
+| 403 | [`ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED) | Kash has suspended the account's API access. Nothing was issued. |
+| 403 | [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | The request came from a country or region where Kash is not available. |
+| 404 | `ACCOUNT_SIGNUP_NOT_FOUND` | No account has this sign-up id and secret. |
+| 409 | `ACCOUNT_PROVISIONING` | The account is still being created. Retry after `Retry-After`. |
+| 409 | [`ACCOUNT_PROVISIONING_FAILED`](/developer-docs/api-errors/ACCOUNT_PROVISIONING_FAILED) | The account could not be created. Contact Kash support with the sign-up id. |
+| 409 | [`ACTIVE_KEY_LIMIT_REACHED`](/developer-docs/api-errors/ACTIVE_KEY_LIMIT_REACHED) | The account already holds 5 active keys. |
+| 409 | `IDEMPOTENCY_KEY_CONFLICT` | The `Idempotency-Key` was used before with another body. |
+| 429 | `RATE_LIMIT_EXCEEDED` | Your client sent more than 20 account-secret requests in a minute, or the account more than 5 issue, recover and rotate requests. |
+| 500 | `INTERNAL_ERROR` | A fault on Kash's side. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | It is not known whether the key was issued. Retry shortly with the same `Idempotency-Key`. |
+| 503 | `RATE_LIMIT_UNAVAILABLE` | The request was refused before anything was written. Retry shortly with the same `Idempotency-Key`. |
+
+## `POST /v1/accounts/{signupId}/recover`
+
+In one transaction, revokes every active key of the account and issues one new key. Use it when the agent has lost its keys. If the keys stopped working instead (`401 API_KEY_REVOKED`) and you did not revoke them, treat the secret as leaked: rotate the secret (below) first, then recover, then contact Kash support. Kash also revokes every key when it suspends an account's API access; recovery then answers `403 ACCOUNT_API_SUSPENDED`, and only Kash support can restore access. If the account's [security events](/developer-docs/rest-api/endpoints/account-and-traces) show a key you did not make, someone else holds the account secret: rotate the secret (below) first, then recover, then contact Kash support. The body, the `Idempotency-Key` and the answers are the same as for issuing a key, and the `201` adds `revokedCount`, the number of keys it revoked:
+
+```json
+{
+  "data": {
+    "id": "…",
+    "key": "kash_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "prefix": "kash_test_Ef34Gh",
+    "name": "recovered",
+    "scopes": ["markets:read", "markets:quote", "portfolio:read", "trades:read", "trades:write", "webhooks:manage"],
+    "tier": "free",
+    "createdAt": "…",
+    "revokedCount": 3
+  },
+  "_meta": { "requestId": "…", "timestamp": "…", "idempotent": false }
+}
+```
+
+A repeat answered `200` means the first request recovered the account and its answer, with the new key, was lost. Recover again with a new `Idempotency-Key`: that also revokes the key you never received.
+
+The revoked keys stop working within 60 seconds. Recovery replaces keys; it does not replace the account secret. If the secret itself may have leaked, rotate it before you recover (below), or its holder can issue another key.
+
+Every key issued or recovered with the secret is announced as a [`security.event` webhook](/developer-docs/rest-api/webhooks/overview#account-events-user-keys) to the account's other active keys that have a webhook URL, and after a recovery to the keys it revoked too, so a key you did not issue does not go unnoticed.
+
+## `POST /v1/accounts/{signupId}/keys/{keyId}/revoke`
+
+Revokes one key of the account. The body is the secret alone, and there is no `Idempotency-Key`: revoking a key twice is the same revoke.
+
+```bash
+curl -X POST "https://api-staging.kash.bot/v1/accounts/$SIGNUP_ID/keys/$KEY_ID/revoke" \
+  -H "Content-Type: application/json" \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET" }
+EOF
+```
+
+The secret is checked before the key id is looked at, so a key id is never confirmed to a wrong secret. The key stops working within 60 seconds.
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| 204 | | The key is revoked, or was already. |
+| 400 | `ACCOUNT_SECRET_INVALID`, `VALIDATION_FAILED` | The body is malformed or has another field. |
+| 403 | `EDGE_AUTHENTICATION_REQUIRED` | The request did not come through Kash's edge network. |
+| 403 | `LOCATION_REFUSED` | The request came from a country or region where Kash is not available. |
+| 404 | `ACCOUNT_SIGNUP_NOT_FOUND` | No account has this sign-up id and secret. |
+| 404 | `RESOURCE_NOT_FOUND` | This account has no key with this id. Another account's key gets the same answer. |
+| 409 | `ACCOUNT_PROVISIONING`, `ACCOUNT_PROVISIONING_FAILED` | The account is not active yet, or never will be. |
+| 429 | `RATE_LIMIT_EXCEEDED` | Your client sent more than 20 account-secret requests in a minute. Revoking does not count against the account's issue budget. |
+| 500 | `INTERNAL_ERROR` | A fault on Kash's side. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | It is not known whether the key was revoked. Repeat the request until it answers `204`. |
+| 503 | `RATE_LIMIT_UNAVAILABLE` | The request was refused before anything was changed. Retry shortly. |
+
+Revoking still works while the account's API access is suspended. A key can also [revoke itself](/developer-docs/rest-api/endpoints/account-and-traces) with `DELETE /v1/auth/api-keys/me`, with no secret.
+
+## `POST /v1/accounts/{signupId}/secret/rotate`
+
+Replaces the account secret with a new one, at once. Use it when the secret may have leaked. The account's keys keep working, including any that someone else issued: once the rotation is confirmed, recover the account with the new secret to replace them all. The `Idempotency-Key` header is required.
+
+Generate the new secret as you generated the first (32 random bytes, base64url without padding), and store it, with the `Idempotency-Key`, before you send the request. Keep the old secret until Kash confirms the new one with a `200`: from then on only the new one works.
+
+```bash
+curl -X POST "https://api-staging.kash.bot/v1/accounts/$SIGNUP_ID/secret/rotate" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $ROTATION_KEY" \
+  --data @- <<EOF
+{ "accountSecret": "$ACCOUNT_SECRET", "newAccountSecret": "$NEW_ACCOUNT_SECRET" }
+EOF
+```
+
+| Field | Required | Meaning |
+| ----- | -------- | ------- |
+| `accountSecret` | yes | The current account secret. |
+| `newAccountSecret` | yes | The secret that replaces it, 43 base64url characters. It must differ from the current one. |
+
+```json
+{
+  "data": { "signupId": "3f2b8c1e-4a5d-4e6f-9a7b-1c2d3e4f5a6b", "rotatedAt": "2026-12-19T10:00:00.000Z" },
+  "_meta": { "requestId": "…", "timestamp": "…", "idempotent": false }
+}
+```
+
+### If the answer to a rotation is lost
+
+Keep both secrets, and send the same request again, with the old secret, the same `Idempotency-Key` and the same body, within 24 hours. If the first request rotated the secret, the answer is the same `200` and nothing changes again; if it did not, the rotation is made now. Any other request with the old secret after a rotation is refused with `404 ACCOUNT_SIGNUP_NOT_FOUND`. Only the latest rotation can be retried this way.
+
+After 24 hours, or if you no longer have the `Idempotency-Key`, find out which secret is current before you discard either. Send each one to the revoke route with a key id the account does not have, such as a new UUID, which revokes nothing. `404 RESOURCE_NOT_FOUND` means the secret is the current one; `404 ACCOUNT_SIGNUP_NOT_FOUND` means it is not.
+
+The rotation is listed in the account's [security events](/developer-docs/rest-api/endpoints/account-and-traces) as `account_secret_rotated`, and announced as a `security.event` webhook to the account's active keys that have a webhook URL. A retried sign-up with the original secret still answers with the same `signupId`, but the original secret opens nothing else. A sign-up sent with the new secret creates a second account. Rotating works while the account's API access is suspended.
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| 200 | | The secret is replaced, or this is a retry of the rotation that replaced it. |
+| 400 | `ACCOUNT_SECRET_INVALID`, `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_FORMAT_INVALID`, `IDEMPOTENCY_KEY_TOO_LONG` | A secret that is not 43 base64url characters, another field, or a missing or malformed `Idempotency-Key`. |
+| 400 | [`ACCOUNT_SECRET_UNCHANGED`](/developer-docs/api-errors/ACCOUNT_SECRET_UNCHANGED) | `newAccountSecret` is the current secret. Nothing changed. |
+| 403 | `EDGE_AUTHENTICATION_REQUIRED` | The request did not come through Kash's edge network. |
+| 403 | `LOCATION_REFUSED` | The request came from a country or region where Kash is not available. |
+| 404 | `ACCOUNT_SIGNUP_NOT_FOUND` | No account has this sign-up id and secret. |
+| 409 | `ACCOUNT_PROVISIONING`, `ACCOUNT_PROVISIONING_FAILED` | The account is not active yet, or never will be. |
+| 429 | `RATE_LIMIT_EXCEEDED` | Your client sent more than 20 account-secret requests in a minute, or the account more than 5 issue, recover and rotate requests in a minute. |
+| 500 | `INTERNAL_ERROR` | A fault on Kash's side. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | It is not known whether the secret was replaced. Keep both secrets and repeat with the same `Idempotency-Key` and body. |
+| 503 | `RATE_LIMIT_UNAVAILABLE` | The request was refused before anything was changed. Retry shortly with the same `Idempotency-Key`. |
+
+## Next
+
+<CardGroup cols={2}>
+  <Card title="Agent account quick start" icon="robot" href="/developer-docs/rest-api/agent-quickstart">
+    Sign up, fund the account and place a first trade.
+  </Card>
+  <Card title="Account reads" icon="user" href="/developer-docs/rest-api/endpoints/account-and-traces">
+    The account, its keys and their history, with any key.
+  </Card>
+</CardGroup>

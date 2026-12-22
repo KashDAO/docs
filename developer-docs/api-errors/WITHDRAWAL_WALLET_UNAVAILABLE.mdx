@@ -1,0 +1,23 @@
+---
+title: 'WITHDRAWAL_WALLET_UNAVAILABLE'
+description: 'HTTP 409: Withdrawal wallet unavailable'
+---
+
+**HTTP status:** 409 · **Title:** "Withdrawal wallet unavailable"
+
+## When it fires
+
+`POST /v1/withdrawals` was called for an account that has no wallet Kash can send from yet. Nothing was recorded and the balance is unchanged.
+
+## Why it happens
+
+An account's wallet is set up when the account is provisioned. Until it exists there is nothing to send from.
+
+## How to fix
+
+- Check that the account has finished provisioning, then retry.
+- If the account is provisioned and the refusal persists, contact Kash support with the `requestId` of the response.
+
+## Related codes
+
+- [`ACCOUNT_PROVISIONING`](/developer-docs/api-errors/ACCOUNT_PROVISIONING): the account is still being provisioned

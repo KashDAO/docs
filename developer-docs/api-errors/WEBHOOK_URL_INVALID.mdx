@@ -1,0 +1,25 @@
+---
+title: 'WEBHOOK_URL_INVALID'
+description: 'HTTP 400: Webhook URL invalid'
+---
+
+**HTTP status:** 400 · **Title:** "Webhook URL invalid"
+
+## When it fires
+
+A key was issued or recovered with the account secret (`POST /v1/accounts/{signupId}/keys` or `/recover`) with a `webhookUrl` Kash does not deliver to. Nothing was written and no key was issued.
+
+## Why it happens
+
+Kash delivers webhooks only over HTTPS, on port 443 or 8443, and never to a private, loopback or link-local address. The host is looked up when the key is requested, so a host that does not resolve yet is refused too.
+
+## How to fix
+
+- Use a public `https://` URL that your service answers, on port 443 (the default) or 8443.
+- Create the host's DNS record first, and check that it resolves to public addresses only.
+- Or leave `webhookUrl` out and issue the key without webhooks.
+
+## Related codes
+
+- `WEBHOOK_NOT_CONFIGURED`: the key has no webhook URL, so no signing secret to rotate
+- [`VALIDATION_FAILED`](/developer-docs/api-errors/VALIDATION_FAILED): another field of the body is malformed or unknown

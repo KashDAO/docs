@@ -1,0 +1,29 @@
+---
+title: 'ACCOUNT_SIGNUP_NOT_FOUND'
+description: 'HTTP 404: Account not found'
+---
+
+**HTTP status:** 404 · **Title:** "Account not found"
+
+## When it fires
+
+You called a route under `/v1/accounts/{signupId}` that acts with the account secret (issue a key, recover, revoke a key, rotate the secret), and no account matches that sign-up id and account secret together. Nothing was read or written.
+
+## Why it happens
+
+- The account secret is not the account's current one. That is the secret sent when the account was created or, after a rotation, the one that replaced it.
+- The sign-up id is not one `POST /v1/accounts` returned.
+
+Kash gives the same answer in both cases, so the response never confirms whether a sign-up id exists.
+
+## How to fix
+
+- Send the sign-up id that `POST /v1/accounts` returned, with the account's current secret, to the environment the account was created in.
+- If you rotated the secret and lost the answer, see [If the answer to a rotation is lost](/developer-docs/rest-api/endpoints/accounts#if-the-answer-to-a-rotation-is-lost). Do not sign up again: that creates a second account.
+- If you did not rotate the secret and it no longer works, someone else may have. Contact Kash support at once.
+- If the account secret is lost, the account cannot be reached through the API: Kash never stores the secret itself and cannot recover it.
+
+## Related codes
+
+- [`ACCOUNT_SECRET_INVALID`](/developer-docs/api-errors/ACCOUNT_SECRET_INVALID): the account secret is not 43 base64url characters
+- [`RATE_LIMIT_EXCEEDED`](/developer-docs/api-errors/RATE_LIMIT_EXCEEDED): too many account-secret requests from your client in a minute

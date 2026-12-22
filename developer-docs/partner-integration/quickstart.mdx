@@ -116,21 +116,21 @@ The answer is `202` with the withdrawal in `pending`. You receive `withdrawal.su
 Your key needs the `markets:write` scope, which ZeroID adds on request. Without it these routes answer `403 INSUFFICIENT_SCOPE`, and while the market creation API is switched off they answer `503 ROUTE_DISABLED`.
 </Note>
 
-Start a market conversation for the account, then send the user's message. Send `Kash-Account` on every call, and a new `Idempotency-Key` for each start and each message:
+Start a market conversation for the account, then send the user's message. Send `Kash-Account` on every call, and your own `Idempotency-Key` for each start and each message: the same one when you repeat that request, a new one for the next:
 
 ```bash
 CONVERSATION_ID=$(curl -sX POST "$KASH_API/market-conversations" \
   -H "X-API-Key: $KASH_PARTNER_KEY" \
   -H "Kash-Account: $ACCOUNT_ID" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: hsp-market-7-start" \
   -d '{}' | jq -r .data.id)
 
 curl -X POST "$KASH_API/market-conversations/$CONVERSATION_ID/messages" \
   -H "X-API-Key: $KASH_PARTNER_KEY" \
   -H "Kash-Account: $ACCOUNT_ID" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: hsp-market-7-message-1" \
   -d '{"content": "Will Calgary get more than 10 cm of snow on 1 December 2026?", "timezone": "America/Edmonton"}'
 ```
 
@@ -151,15 +151,14 @@ A conversation is visible only with the `Kash-Account` that started it. See [Mar
 This uses `@kashdao/sdk` 0.4.0 (see [SDK](/developer-docs/partner-integration/overview#sdk)). Pass the user's `accountId` as `account` on the calls made for them; the SDK sends it as the `Kash-Account` header. The `partnerAccounts` methods name the account in the path instead.
 
 ```ts
-import { randomUUID } from 'node:crypto';
 import { KashClient } from '@kashdao/sdk';
 
 const kash = new KashClient({ apiKey: process.env.KASH_PARTNER_KEY! }); // a kash_test_ key goes to staging
 
 // 1. Create the account when the user opts in. Use one key per onboarding
-//    attempt: create it now, keep it with the pending onboarding and reuse it
+//    attempt: a new random one, saved with the pending onboarding and reused
 //    only on retries of this create.
-const onboardingKey = `onboard-${randomUUID()}`;
+const onboardingKey = 'onboard-3f6b2a1c-9d4e-4c7a-8b5f-2e1d0c9a8b7f';
 const { account } = await kash.partnerAccounts.create(
   {
     externalId: 'hsp-user-8841',
@@ -205,7 +204,7 @@ console.log('trade', trade.id, trade.status); // the outcome arrives by webhook
 // 6. Quote a withdrawal to the registered destination, then send it.
 const withdrawalQuote = await kash.partnerAccounts.withdrawals.quote(accountId, { amountAtomic: '5000000' });
 console.log('at least', withdrawalQuote.receiveAtomic, 'arrives');
-const withdrawalKey = randomUUID(); // keep it with the request on your side, and reuse it on retry
+const withdrawalKey = 'hsp-withdrawal-90311'; // your own id for this withdrawal: the same on every repeat
 const { withdrawal } = await kash.partnerAccounts.withdrawals.create(
   accountId,
   { amountAtomic: '5000000' },
@@ -220,11 +219,11 @@ From `@kashdao/sdk` 0.5.0, step 7 is `kash.marketConversations`, with the same `
 
 ```ts
 // 7. Draft a market with the user (preview; needs markets:write).
-const { conversation } = await kash.marketConversations.start({ account: accountId, idempotencyKey: randomUUID() });
+const { conversation } = await kash.marketConversations.start({ account: accountId, idempotencyKey: 'hsp-market-7-start' });
 const { message } = await kash.marketConversations.sendMessage(
   conversation.id,
   { content: 'Will Calgary get more than 10 cm of snow on 1 December 2026?', timezone: 'America/Edmonton' },
-  { account: accountId, idempotencyKey: randomUUID() },
+  { account: accountId, idempotencyKey: 'hsp-market-7-message-1' },
 );
 const reply = await kash.marketConversations.waitForReply(conversation.id, { message, account: accountId });
 if (reply.outcome === 'replied') for (const turn of reply.turns) console.log(turn.role, turn.content);
