@@ -15,7 +15,7 @@ Key characteristics documented here:
 
 - **Web app and X**: app.kash.bot for everything, plus trading by reply on X
 - **Non-custodial**: each user has their own embedded Solana wallet; Kash never holds custody of user funds, and the private key can be exported
-- **No SOL needed**: Kash pays the Solana network fees
+- **No SOL needed**: any network fee is a small amount in USDC
 - **USDC-denominated**: trading and settlement in USDC on Solana
 - **Chat-created markets**: Kash AI drafts each market; outcomes are determined by Kash's automated resolution system from published sources and rules, with a dispute window
 
