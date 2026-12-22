@@ -42,7 +42,7 @@ A person's own account is created in the Kash web app, not through the API.
 
 Use this section when a person asks you to trade with their money. The rules above still apply.
 
-**Use the live service.** Work on production from the start, and do not open a staging account first. Place the first trade only when the person has seen your plan and said yes.
+**Use the live service.** Work on production from the start, and do not open a staging account first. If they ask for staging, use the staging addresses in the table below instead. Place the first trade only when the person has seen your plan and said yes.
 
 **Ask first, and wait for the answers:**
 
@@ -273,7 +273,7 @@ kash portfolio positions --profile "$PROFILE" --json
 kash quote sell <market-id> --outcome 0 --tokens 18.5 --profile "$PROFILE" --json
 ```
 
-If you sell for a person, tell them this before they say yes: if the price falls before the trade runs, more shares than quoted are sold to reach the amount. Then send the sell:
+If the price falls before the trade runs, more shares than quoted are sold to reach the amount. If you trade for a person, tell them this before they agree to the plan. Then send the sell:
 
 ```bash
 # For a new order, use a new file name.
@@ -345,7 +345,7 @@ KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
 )
 ```
 
-Quote first. `kash withdraw --yes` does not stop to ask, and with `--idempotency-key` its own quote never stops the send:
+Quote first. `kash withdraw --yes` does not stop to ask, and with `--idempotency-key` its own quote never stops the send. On staging, use `https://api-staging.kash.bot/v1`:
 
 ```bash
 PROFILE="<profile>"
