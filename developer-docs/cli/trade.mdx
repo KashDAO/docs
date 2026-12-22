@@ -11,6 +11,7 @@ Place trades and inspect their status.
 ```bash
 # One file per order. Running this again reuses the same id. For a new order, use a new file name.
 PROFILE="<profile>"
+unset KASH_API_KEY KASH_BASE_URL
 ORDER_FILE="$HOME/.kash-agents/$PROFILE/trade-1.id"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$ORDER_FILE" ] || uuidgen > "$ORDER_FILE"

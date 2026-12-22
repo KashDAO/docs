@@ -56,13 +56,18 @@ Give each account its own profile and folder: see [More than one account](/devel
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.
 # For another withdrawal, use a new file.
 PROFILE="<profile>"
+unset KASH_API_KEY KASH_BASE_URL
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-withdraw-1.id"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-kash withdraw 25 --to <solana-address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
+# The payout key file comes from step 6 of the CLI steps in the agent quick start.
+PAYOUT_KEY="$(jq -r '.key // empty' "$HOME/.kash-agents/$PROFILE/payout-key.json")"
+KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 25 --to <solana-address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 
 # Another withdrawal, through the bridge, from a script with no terminal, after a yes to its quote.
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-withdraw-2.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE" --yes --json --quiet
+KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE" --yes --json --quiet
 ```
+
+If you run the command it printed, put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.

@@ -60,7 +60,7 @@ Several agents or accounts can share one home folder. Give each account its own 
 - **`kash config reset` deletes every profile and every stored account secret, not one account.** It ignores `--profile`, and Kash cannot recover a lost secret. To remove one profile, use [`kash config remove <profile>`](/developer-docs/cli/config).
 
 <Warning>
-**Check the files of an earlier version before you order or withdraw.** Earlier versions of these examples saved to fixed names: `~/.kash-orders/`, `~/.kash-payout-*.id` and `~/.kash-payout-key.json`. A new file gets a new id, and a new id is a second order or withdrawal. Find the files this account made. If one belongs to an order or withdrawal that is not finished, or you do not know whether it is, move the file into this account's folder and use it in place of the new one. If you cannot tell which account made a file, do not use it, and settle that before you send anything. Leave `~/.kash-agent/` where it is: it holds an account secret. Keep `KASH_DIR` pointing to it.
+**Check the files of an earlier version before you order or withdraw.** Earlier versions of these examples saved to fixed names: `~/.kash-orders/`, `~/.kash-payout-*.id` and `~/.kash-payout-key.json`. A new file gets a new id, and a new id is a second order or withdrawal. Find the files this account made. If one belongs to an order or withdrawal that is not finished, or you do not know whether it is, move the file into this account's folder and use it in place of the new one. If you cannot tell which account made a file, do not use it, and settle that before you send anything. Leave `~/.kash-agent/` where it is: it holds an account secret. Keep `KASH_DIR` pointing to its `staging` or `production` folder, whichever holds the account.
 </Warning>
 
 ### An agent account (no browser)
@@ -82,6 +82,7 @@ Each command that uses the account passes `--profile`. The others, `kash explain
 
 ```bash
 PROFILE="<profile>"
+unset KASH_API_KEY KASH_BASE_URL
 
 # Markets
 kash markets list --status ACTIVE --limit 10 --profile "$PROFILE"
@@ -128,7 +129,9 @@ kash deposits --wait --min-amount 25 --profile "$PROFILE"
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-overview-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 # Quotes, asks to confirm, then waits; needs withdrawals:write
-kash withdraw 25 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
+# The payout key file comes from step 6 of the CLI steps in the agent quick start.
+PAYOUT_KEY="$(jq -r '.key // empty' "$HOME/.kash-agents/$PROFILE/payout-key.json")"
+KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 25 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 kash withdrawals list --profile "$PROFILE"
 
 # Create a market (preview; needs the markets:write scope and @kashdao/cli 0.4.0 or later)

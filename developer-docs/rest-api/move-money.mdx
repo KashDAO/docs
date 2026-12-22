@@ -15,6 +15,13 @@ Card and bank deposits are made in the Kash web app, and are shown there. Throug
 - For withdrawals, a key with `withdrawals:write`. It is issued with an agent account's account secret, and only when you ask for it (below). The Kash web app's key screen does not offer it. A key with it can send the account's USDC away, so give it only to the process that withdraws, and keep it out of logs.
 
 ```bash
+# The name and directory of this account, as in the quick start.
+PROFILE="<profile>"
+export KASH_DIR="$HOME/.kash-agents/$PROFILE/staging"
+export KASH_API="https://api-staging.kash.bot/v1"
+ACCOUNT_SECRET=$(cat "$KASH_DIR/account-secret")
+SIGNUP_ID=$(cat "$KASH_DIR/signup-id")
+
 # Made once and kept, so that a repeat of this request sends the same Idempotency-Key.
 [ -s "$KASH_DIR/payouts-idempotency-key" ] ||
   uuidgen > "$KASH_DIR/payouts-idempotency-key"
@@ -32,22 +39,35 @@ jq -e '.data.key' "$KASH_DIR/payouts-answer.json" > /dev/null &&
   mv "$KASH_DIR/payouts-answer.json" "$KASH_DIR/payouts-key.json"
 ```
 
-This block uses the shell variables and the private `$KASH_DIR` directory of the [agent quick start](/developer-docs/rest-api/agent-quickstart), which also explains a `200` here: an earlier attempt issued the key. If your account was created in the Kash web app, it has no account secret: skip the block, and the withdrawal steps 3 and 4.
+This block uses the private directory of the [agent quick start](/developer-docs/rest-api/agent-quickstart), which also explains a `200` here: an earlier attempt issued the key. If your account was created in the Kash web app, it has no account secret: skip the block, and the withdrawal steps 3 and 4.
 
-The rest of the page uses two keys, the account's everyday key and the one that holds `withdrawals:write`. The first two lines read them from the files the agent quick start and the block above made:
+If your account is in the older `~/.kash-agent/staging` or `~/.kash-agent/production`, set `KASH_DIR` to that directory here and in the next block, as the [quick start](/developer-docs/rest-api/agent-quickstart#before-you-start) explains.
+
+The rest of the page uses two keys, the account's everyday key and the one that holds `withdrawals:write`. This block reads them from the files the agent quick start and the block above made:
 
 ```bash
-export KASH_API_KEY="$(jq -r '.data.key' "$KASH_DIR/trading-key.json")"      # portfolio:read
-export KASH_PAYOUT_KEY="$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")"   # withdrawals:write
-export KASH_API="https://api-staging.kash.bot/v1"   # production: https://api.kash.bot/v1
+PROFILE="<profile>"
+export KASH_DIR="$HOME/.kash-agents/$PROFILE/staging"
+export KASH_API="https://api-staging.kash.bot/v1"
+# The everyday key, with portfolio:read.
+export KASH_API_KEY="$(jq -r '.data.key' "$KASH_DIR/trading-key.json")"
+# The key with withdrawals:write.
+export KASH_PAYOUT_KEY="$(jq -r '.data.key' "$KASH_DIR/payouts-key.json")"
 ```
+
+For production, change the directory and `KASH_API` together, in both blocks: `$HOME/.kash-agents/$PROFILE/production` and `https://api.kash.bot/v1`.
 
 With a key from the Kash web app, load it from a file only you can read, for example `export KASH_API_KEY="$(cat "$HOME/.kash-agents/<profile>/test-key")"`, and leave out `KASH_PAYOUT_KEY`. In a new shell, set these variables again before you go on.
 
 With the CLI (`@kashdao/cli` 0.5.0 or later), the steps below are as follows. Give each account its own profile, and pass `--profile` to every command: see [More than one account](/developer-docs/cli/overview#more-than-one-account), which also covers files from an earlier version of these examples.
 
+This block is for a profile made with `kash signup`. The payout key file comes from step 6 of the quick start's [CLI steps](/developer-docs/rest-api/agent-quickstart#the-same-steps-with-the-cli). The block unsets `KASH_API_KEY`, so if you go back to the `curl` steps, run the key block above again.
+
 ```bash
 PROFILE="<profile>"
+# A key or URL left from the curl steps would override the profile.
+unset KASH_API_KEY KASH_BASE_URL
+
 # The deposit address.
 kash account show --profile "$PROFILE"
 # Start this before you send the USDC, or pass --since: it counts only deposits recorded after it starts.
@@ -60,7 +80,8 @@ kash balance --profile "$PROFILE"
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-move-money-1.id"
 mkdir -p "$HOME/.kash-agents/$PROFILE"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
-KASH_API_KEY="${KASH_PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
+PAYOUT_KEY="$(jq -r '.key // empty' "$HOME/.kash-agents/$PROFILE/payout-key.json")"
+KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 ```
 
 If the outcome of the withdrawal is not known, run the command it prints, never a new one. Put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.

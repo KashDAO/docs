@@ -36,7 +36,7 @@ umask 077
 
 # Without a valid name, this clears KASH_API, so that the commands below can send nothing.
 case "$PROFILE" in
-  "" | *[^A-Za-z0-9_.-]*)
+  "" | . | .. | *[^A-Za-z0-9_.-]*)
     export KASH_API="" KASH_DIR="/dev/null/no-profile"
     echo "Set PROFILE to a name of your own, then run this block again." ;;
   *)
@@ -46,7 +46,7 @@ esac
 
 For production, change both lines together: `https://api.kash.bot/v1` and `$HOME/.kash-agents/$PROFILE/production`. Each directory holds one account: for another account, use another name in place of `<profile>`: letters, digits, `_`, `.` and `-`.
 
-**If you already have an account in `~/.kash-agent/`**, the directory an earlier version of this page used, still set `PROFILE`, but set `KASH_DIR` to that directory. It holds the account secret, and a new directory would sign up a second account.
+**If you already have an account in `~/.kash-agent/staging` or `~/.kash-agent/production`**, the directories an earlier version of this page used, still set `PROFILE`, but set `KASH_DIR` to that same directory, with `staging` or `production` at the end. It holds the account secret, and any other directory would sign up a second account.
 
 `KASH_DIR` stands for wherever the agent keeps its credentials. If that is a secrets manager, write each value there at the point where these commands write a file.
 

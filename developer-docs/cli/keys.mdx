@@ -65,6 +65,7 @@ The key is printed to standard output, so send it straight to a private file. An
 
 ```bash
 PROFILE="<profile>"
+unset KASH_API_KEY KASH_BASE_URL
 KEY_FILE="$HOME/.kash-agents/$PROFILE/ci-key.json"
 [ -s "$KEY_FILE" ] || (
   umask 077
@@ -76,6 +77,7 @@ KEY_FILE="$HOME/.kash-agents/$PROFILE/ci-key.json"
 ```
 
 ```bash
+unset KASH_API_KEY KASH_BASE_URL
 kash keys list --profile <profile>
 kash keys revoke 7e6d5c4b-3a29-4817-a6f5-e4d3c2b1a098 --profile <profile>
 kash keys revoke --self --profile <profile>
