@@ -106,7 +106,7 @@ Read four things from it:
 - `availableAtomic` and `dailyRemainingAtomic`: what the balance and the daily limit allow now.
 - `networks`: the networks this account may withdraw to now.
 
-`maxNetworkFeeAtomic` is a maximum, and can be as high as 1 USDC (`1000000`). On staging, a 2 USDC withdrawal on Solana cost about 0.0017 USDC.
+`maxNetworkFeeAtomic` is the most the network fee can take from this withdrawal, and can be as high as 1 USDC (`1000000`). In staging measurements, a withdrawal on Solana cost about 0.0017 USDC when the recipient already had a USDC account, and about 0.045 USDC when the withdrawal had to open one.
 
 ## 4. Withdraw
 
