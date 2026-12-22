@@ -26,7 +26,7 @@ kash signup [options]
 
 Sign-up creates a real account, so it needs an explicit API host: pass `--base-url` (or set `KASH_BASE_URL`) to `https://api-staging.kash.bot/v1` or `https://api.kash.bot/v1`. Without one it refuses and sends nothing.
 
-`--accept-terms` accepts the [Kash Terms of Use](https://kash.bot/terms-of-use) on behalf of the person or company that runs the agent. The current version is `2025-06-01`. If Kash answers that the version is not current, the command prints the current version and stops without retrying. On a first run that sent nothing else it forgets the secret; on a resumed run it keeps the secret and the pending sign-up, because the earlier request may already have created the account, and says which `--accept-terms` to re-run with.
+`--accept-terms` accepts the [Kash Terms of Use](https://kash.bot/terms-of-use) on behalf of the person or company that runs the agent. That person or company must check the Terms first, which say who may use Kash and where: a sign-up that succeeds does not mean that they may use Kash. The current version is `2025-06-01`. If Kash answers that the version is not current, the command prints the current version and stops without retrying. On a first run that sent nothing else it forgets the secret; on a resumed run it keeps the secret and the pending sign-up, because the earlier request may already have created the account, and says which `--accept-terms` to re-run with.
 
 What it does, in order:
 

@@ -14,7 +14,7 @@ Signing up accepts the [Kash Terms of Use](https://kash.bot/terms-of-use) on beh
 </Note>
 
 - **The Terms version.** Each sign-up sends the version of the Terms it accepts as `termsVersion`. The current version is `2025-06-01`. If it changes, a sign-up with the old one is refused with `422 TERMS_VERSION_MISMATCH`, and the response's `currentTermsVersion` names the new one.
-- **Location.** Kash accounts cannot be created from every location. A sign-up from a location Kash cannot serve is refused with `403 SIGNUP_LOCATION_REFUSED`. Any route, sign-up included, can refuse a request from a country or region where Kash is not available with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED). The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+- **Location.** The [Terms of Use](https://kash.bot/terms-of-use) say who may use Kash and where, and the person or company that runs the agent must check them. Separately, sign-ups from some locations are refused with `403 SIGNUP_LOCATION_REFUSED`, and any route, sign-up included, can refuse a request for its location with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED). A sign-up or request that is not refused does not mean that the person or company may use Kash.
 - **The host.** Send every request to `api-staging.kash.bot` or `api.kash.bot` by name. A request that does not come through Kash's edge network is refused with `403 EDGE_AUTHENTICATION_REQUIRED`.
 - **The environment.** Sign-up creates a real account in the environment you send it to, so check `KASH_API` and `KASH_DIR` below before step 2.
 - **The tools.** `curl`, `jq`, `openssl` and `uuidgen`.

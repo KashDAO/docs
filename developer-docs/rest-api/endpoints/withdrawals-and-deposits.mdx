@@ -30,7 +30,7 @@ A withdrawal through the API follows the rules of a withdrawal in the Kash web a
 ## Every route on this page
 
 - **User keys only.** A partner key is refused with `403 INSUFFICIENT_SCOPE`, as is a key without the route's scope. A key with an IP allowlist is refused from any other address with `403 IP_NOT_ALLOWED`.
-- **Refused by location.** A request from a country or region where Kash is not available is refused with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) before the key is read.
+- **Refused by location.** Requests from some locations are refused with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) before the key is read. A request that is not refused does not mean that the person or company may use Kash: the [Terms of Use](https://kash.bot/terms-of-use) say who may, and where.
 - **`404` until available.** Each route answers `404 ROUTE_NOT_FOUND`, exactly as a route that does not exist, until it is available, and whenever Kash switches it off. If Kash cannot read whether it is on, it answers `503 DEPENDENCY_UNAVAILABLE` and does nothing.
 - **Failures.** A `401` means the key is missing, malformed, unknown, revoked or expired. `429 RATE_LIMIT_EXCEEDED` comes with `Retry-After`. `500 INTERNAL_ERROR` is a fault on Kash's side, and `503 DEPENDENCY_UNAVAILABLE` means something Kash needs could not be read.
 
@@ -148,7 +148,7 @@ A refusal records nothing and moves nothing. The one answer from Kash that may f
 | 403 | [`IP_NOT_ALLOWED`](/developer-docs/api-errors/IP_NOT_ALLOWED) | The key has an IP allowlist and the request came from another address. |
 | 403 | [`WITHDRAWAL_EARLY_ACCESS_REQUIRED`](/developer-docs/api-errors/WITHDRAWAL_EARLY_ACCESS_REQUIRED) | The withdrawal is in limited early access, and this account does not have it. For another network, withdraw on Solana instead; if Solana is refused too, contact Kash support. |
 | 403 | [`ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED) | Kash has suspended the account's API access. |
-| 403 | [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | The request came from a country or region where Kash is not available. |
+| 403 | [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | The API refuses requests from this location. |
 | 401 | `API_KEY_REVOKED`, `API_KEY_EXPIRED`, `API_KEY_INVALID` | The key was revoked, expired or no longer exists, checked again while the request ran. A key that lost `withdrawals:write` meanwhile gets `403 INSUFFICIENT_SCOPE`. |
 | 409 | [`INSUFFICIENT_BALANCE`](/developer-docs/api-errors/INSUFFICIENT_BALANCE) | The amount is more than the account can withdraw now (`availableAtomic`). |
 | 409 | [`DAILY_LIMIT_EXCEEDED`](/developer-docs/api-errors/DAILY_LIMIT_EXCEEDED) | The withdrawal would pass the daily limit, counting web app and API withdrawals together. `Retry-After` gives the seconds until the oldest counted withdrawal leaves the 24-hour window. |

@@ -140,7 +140,7 @@ Use webhooks in production: they are signed and retried. Delivery is at least on
 
 ### 1. Get an account and a key
 
-**An agent, with no browser:** follow https://docs.kash.bot/developer-docs/rest-api/agent-quickstart. In short: generate an account secret and store it, sign up with `POST /v1/accounts`, then issue a key with `POST /v1/accounts/{signupId}/keys`. `kash signup --accept-terms <version> --base-url <url>` does the same and stores the secret and the key without printing them. Kash cannot recover a lost account secret. If a key stops working, or a new one appears, and you did not cause it, treat the account secret as leaked: rotate it, then recover the account, then contact Kash support. Signing up accepts the Terms of Use on behalf of the person or company that runs the agent, who must read and accept them first.
+**An agent, with no browser:** follow https://docs.kash.bot/developer-docs/rest-api/agent-quickstart. In short: generate an account secret and store it, sign up with `POST /v1/accounts`, then issue a key with `POST /v1/accounts/{signupId}/keys`. `kash signup --accept-terms <version> --base-url <url>` does the same and stores the secret and the key without printing them. Kash cannot recover a lost account secret. If a key stops working, or a new one appears, and you did not cause it, treat the account secret as leaked: rotate it, then recover the account, then contact Kash support. Signing up accepts the Terms of Use on behalf of the person or company that runs the agent, who must read and accept them first. The Terms (https://kash.bot/terms-of-use) say who may use Kash and where: a sign-up or request that succeeds does not mean that they may.
 
 **A person:** create the account in the web app, then a key in **Settings → API Keys** with the scopes you need.
 
@@ -238,7 +238,7 @@ With the CLI, `kash withdraw <amount> --to <address>` quotes, asks, sends and wa
 - **Treating `202` as done.** The trade is waiting for confirmation.
 - **Retrying a `400`.** Fix the request first; it will not succeed unchanged.
 - **Sending `Kash-Account` with a user key, or on market and quote routes.** It is for partner keys on routes that act for an account; elsewhere it is refused with `400 ACCOUNT_HEADER_NOT_ALLOWED`.
-- **`403 LOCATION_REFUSED`.** Kash is not available where the request came from. Retrying from there does not help.
+- **`403 LOCATION_REFUSED`.** The API refuses requests from this location. Retrying from there does not help. The reverse is not permission: a request that is not refused does not mean that the person or company may use Kash. Only the Terms of Use say that.
 - **Ignoring rate limits.** Read `X-RateLimit-Remaining`, and wait for `Retry-After` on a `429`.
 
 ## Verification checklist

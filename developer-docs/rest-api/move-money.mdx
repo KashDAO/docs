@@ -164,7 +164,7 @@ A refusal records nothing and moves nothing. A `503 DEPENDENCY_UNAVAILABLE` with
 | `403 IP_NOT_ALLOWED` | Send from an address on the key's allowlist. |
 | `403 WITHDRAWAL_EARLY_ACCESS_REQUIRED` | The account does not have early access to this withdrawal, in the API or in the Kash web app. Withdraw on Solana; if Solana is refused too, contact Kash support. Retrying does not help. |
 | `403 ACCOUNT_API_SUSPENDED` | Kash has suspended the account's API access. Contact Kash support. |
-| `403 LOCATION_REFUSED` | Kash is not available where the request came from. Retrying from the same location will not help. |
+| `403 LOCATION_REFUSED` | The API refuses requests from this location. Retrying from the same location will not help. |
 | `401 API_KEY_REVOKED`, `401 API_KEY_EXPIRED`, `401 API_KEY_INVALID` | The key no longer works. Use another key of the account. If it was revoked and you did not revoke it, see [`API_KEY_REVOKED`](/developer-docs/api-errors/API_KEY_REVOKED) first. |
 | `409 INSUFFICIENT_BALANCE` | Withdraw no more than the quote's `availableAtomic`. Unfinished withdrawals hold part of the balance until they end. |
 | `409 DAILY_LIMIT_EXCEEDED` | Wait `Retry-After` seconds, or withdraw less. |

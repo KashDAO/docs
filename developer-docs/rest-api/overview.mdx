@@ -75,7 +75,7 @@ Responses carry `X-API-Version`, the contract date that served the request: your
 
 ## Availability by location
 
-Kash is not available in countries and regions under comprehensive sanctions, the same restriction as the Kash web app. A request from one of them is refused with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED), and nothing is read or changed. Retrying from the same location will not help. The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+The [Terms of Use](https://kash.bot/terms-of-use) say who may use Kash and where, and the person or company using the API must check them. Separately, the API refuses requests from some locations with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED), and nothing is read or changed. Retrying from the same location will not help. A request that is not refused does not mean that the person or company may use Kash: only the Terms say that.
 
 ## Design principles
 

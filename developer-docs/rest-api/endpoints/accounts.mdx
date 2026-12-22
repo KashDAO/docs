@@ -32,7 +32,7 @@ In another language, take 32 bytes from the operating system's secure random sou
 
 - **Through the edge only.** A request must reach Kash through its edge network at `api.kash.bot` (or `api-staging.kash.bot`). Anything else is refused with [`403 EDGE_AUTHENTICATION_REQUIRED`](/developer-docs/api-errors/EDGE_AUTHENTICATION_REQUIRED) before the body is read.
 - **Limited per client.** Each client (an IPv4 address, or an IPv6 /64) may send 3 sign-ups a minute, and 20 requests a minute to the account-secret routes together. Past either the request is refused with `429 RATE_LIMIT_EXCEEDED` and `Retry-After`. If the rate limiter cannot be reached, the request is refused with `503 RATE_LIMIT_UNAVAILABLE`. See [Rate limits](/developer-docs/rest-api/rate-limits#agent-account-limits).
-- **Refused by location.** Every route on this page can refuse a request from a country or region where Kash is not available with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED), before the body is read. Sign-up applies a stricter rule of its own as well, and answers it with [`403 SIGNUP_LOCATION_REFUSED`](/developer-docs/api-errors/SIGNUP_LOCATION_REFUSED), so handle both.
+- **Refused by location.** Every route on this page can refuse a request for its location with [`403 LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED), before the body is read. Sign-up applies a stricter rule of its own as well, and answers it with [`403 SIGNUP_LOCATION_REFUSED`](/developer-docs/api-errors/SIGNUP_LOCATION_REFUSED), so handle both. A request that is not refused does not mean that the person or company may use Kash: the [Terms of Use](https://kash.bot/terms-of-use) say who may, and where.
 - **One answer for a wrong secret.** An unknown `signupId` and a wrong secret get the same [`404 ACCOUNT_SIGNUP_NOT_FOUND`](/developer-docs/api-errors/ACCOUNT_SIGNUP_NOT_FOUND), so a sign-up id cannot be probed.
 - **Strict bodies.** An unknown field is refused with `400 VALIDATION_FAILED`. A malformed or missing `accountSecret` is refused with [`400 ACCOUNT_SECRET_INVALID`](/developer-docs/api-errors/ACCOUNT_SECRET_INVALID), whose detail never repeats what you sent.
 - **`404` until available.** Each route answers `404 ROUTE_NOT_FOUND`, as a route that does not exist, until it is available, and whenever Kash switches it off.
@@ -147,7 +147,7 @@ With `webhookUrl`, the answer adds `webhookSecret` (`whsec_` and 43 base64url ch
 | 400 | [`WEBHOOK_URL_INVALID`](/developer-docs/api-errors/WEBHOOK_URL_INVALID) | `webhookUrl` is not HTTPS, uses a port other than 443 or 8443, or its host does not resolve or resolves to a private, loopback or link-local address. Nothing was issued. |
 | 403 | `EDGE_AUTHENTICATION_REQUIRED` | The request did not come through Kash's edge network. |
 | 403 | [`ACCOUNT_API_SUSPENDED`](/developer-docs/api-errors/ACCOUNT_API_SUSPENDED) | Kash has suspended the account's API access. Nothing was issued. |
-| 403 | [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | The request came from a country or region where Kash is not available. |
+| 403 | [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED) | The API refuses requests from this location. |
 | 404 | `ACCOUNT_SIGNUP_NOT_FOUND` | No account has this sign-up id and secret. |
 | 409 | `ACCOUNT_PROVISIONING` | The account is still being created. Retry after `Retry-After`. |
 | 409 | [`ACCOUNT_PROVISIONING_FAILED`](/developer-docs/api-errors/ACCOUNT_PROVISIONING_FAILED) | The account could not be created. Contact Kash support with the sign-up id. |
@@ -203,7 +203,7 @@ The secret is checked before the key id is looked at, so a key id is never confi
 | 204 | | The key is revoked, or was already. |
 | 400 | `ACCOUNT_SECRET_INVALID`, `VALIDATION_FAILED` | The body is malformed or has another field. |
 | 403 | `EDGE_AUTHENTICATION_REQUIRED` | The request did not come through Kash's edge network. |
-| 403 | `LOCATION_REFUSED` | The request came from a country or region where Kash is not available. |
+| 403 | `LOCATION_REFUSED` | The API refuses requests from this location. |
 | 404 | `ACCOUNT_SIGNUP_NOT_FOUND` | No account has this sign-up id and secret. |
 | 404 | `RESOURCE_NOT_FOUND` | This account has no key with this id. Another account's key gets the same answer. |
 | 409 | `ACCOUNT_PROVISIONING`, `ACCOUNT_PROVISIONING_FAILED` | The account is not active yet, or never will be. |
@@ -255,7 +255,7 @@ The rotation is listed in the account's [security events](/developer-docs/rest-a
 | 400 | `ACCOUNT_SECRET_INVALID`, `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_FORMAT_INVALID`, `IDEMPOTENCY_KEY_TOO_LONG` | A secret that is not 43 base64url characters, another field, or a missing or malformed `Idempotency-Key`. |
 | 400 | [`ACCOUNT_SECRET_UNCHANGED`](/developer-docs/api-errors/ACCOUNT_SECRET_UNCHANGED) | `newAccountSecret` is the current secret. Nothing changed. |
 | 403 | `EDGE_AUTHENTICATION_REQUIRED` | The request did not come through Kash's edge network. |
-| 403 | `LOCATION_REFUSED` | The request came from a country or region where Kash is not available. |
+| 403 | `LOCATION_REFUSED` | The API refuses requests from this location. |
 | 404 | `ACCOUNT_SIGNUP_NOT_FOUND` | No account has this sign-up id and secret. |
 | 409 | `ACCOUNT_PROVISIONING`, `ACCOUNT_PROVISIONING_FAILED` | The account is not active yet, or never will be. |
 | 429 | `RATE_LIMIT_EXCEEDED` | Your client sent more than 20 account-secret requests in a minute, or the account more than 5 issue, recover and rotate requests in a minute. |

@@ -11,14 +11,14 @@ You called `POST /v1/accounts` to create an account, and Kash cannot create an a
 
 ## Why it happens
 
-Kash reads where a sign-up comes from at its edge network, and refuses a location where Kash accounts are not available, or a location it cannot determine well enough to decide. The answer is the same whichever rule applied.
+Kash reads where a sign-up comes from at its edge network, and refuses some locations, as well as any it cannot determine well enough to decide. The answer is the same whichever rule applied.
 
 ## How to fix
 
 - Retrying the same request from the same location will not help.
-- The [Terms of Use](https://kash.bot/terms-of-use) say where Kash is available.
+- Check the [Terms of Use](https://kash.bot/terms-of-use): they say who may use Kash and where. A sign-up that is not refused does not mean that the person or company may use Kash.
 
 ## Related codes
 
 - [`EDGE_AUTHENTICATION_REQUIRED`](/developer-docs/api-errors/EDGE_AUTHENTICATION_REQUIRED): the request did not reach Kash through its edge network, so its location could not be read at all
-- [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED): what any endpoint, this one included, can answer a request from a country or region where Kash is not available. Handle both codes on a sign-up.
+- [`LOCATION_REFUSED`](/developer-docs/api-errors/LOCATION_REFUSED): what any endpoint, this one included, can answer when the API refuses the location of a request. Handle both codes on a sign-up.
