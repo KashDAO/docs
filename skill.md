@@ -66,6 +66,7 @@ Use this section when a person asks you to trade with their money. The rules abo
 **Keep to the budget and the limit:**
 
 - The smallest buy is 1 USDC. A sell can be smaller.
+- A winning share does not pay a fixed 1 USDC. The payout is set when the market resolves, and later trades can change it. Never give a payout or a gain as fixed.
 - The [network fee](https://docs.kash.bot/developer-docs/rest-api/endpoints/trades#network-fee) comes on top of every buy and sell, and a quote does not include it. It is normally under 0.01 USDC. Allow 0.02 for it on each trade, and count it inside the person's limit and budget unless they say otherwise. So a limit of 1 USDC cannot fit any buy.
 - Before you show the plan, check that the limit and the budget can work. If they cannot, tell the person and ask.
 - Any change to an amount, a market or a plan the person agreed needs a new yes.
@@ -261,7 +262,7 @@ From CLI 0.5.0, exit code `3` means the outcome is unknown and `4` that the requ
 
 ### 5. Sell
 
-On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives. This sells part of a position, so the amount is rounded down. If the price falls before the trade runs, more shares are sold to reach the amount:
+On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives. This sells part of a position, so the amount is rounded down.
 
 ```bash
 PROFILE="<profile>"
@@ -271,6 +272,8 @@ kash portfolio positions --profile "$PROFILE" --json
 # "usdcOut" is atomic: 9841234 is 9.841234 USDC
 kash quote sell <market-id> --outcome 0 --tokens 18.5 --profile "$PROFILE" --json
 ```
+
+If you sell for a person, tell them this before they say yes: if the price falls before the trade runs, more shares than quoted are sold to reach the amount. Then send the sell:
 
 ```bash
 # For a new order, use a new file name.

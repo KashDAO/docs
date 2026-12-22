@@ -204,6 +204,8 @@ The trade completes on chain a little later. Read it until its `status` is `comp
 curl -sS "$KASH_API/trades/<trade-id>" -H "X-API-Key: $KASH_API_KEY"
 ```
 
+A winning share does not pay a fixed 1 USDC: the [payout](/getting-started/guides/winning#what-a-winning-position-redeems-for) is set when the market resolves, can be above or below 1 USDC, and can change with later trades.
+
 To sell, see [Sell](/developer-docs/rest-api/endpoints/trades#sell). Each trade also costs a small [network fee](/developer-docs/rest-api/endpoints/trades#network-fee) in USDC, so send the account a little more than you plan to trade.
 
 ## 6. Withdraw

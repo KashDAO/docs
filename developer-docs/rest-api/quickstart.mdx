@@ -48,6 +48,8 @@ curl "$KASH_API/markets/$MARKET_ID/quote?outcomeIndex=0&action=buy&amount=100000
 
 The quote `amount` is in **atomic USDC** (`10000000` is 10 USDC). The response gives `quote.tokensOut` (outcome tokens, 18 decimals), `quote.effectivePrice` and `quote.impliedProbability`, plus `market.tradeable`.
 
+A winning share does not pay a fixed 1 USDC: the [payout](/getting-started/guides/winning#what-a-winning-position-redeems-for) is set when the market resolves, can be above or below 1 USDC, and can change with later trades.
+
 ## 5. Place a trade
 
 Your smart account needs USDC for a buy.
