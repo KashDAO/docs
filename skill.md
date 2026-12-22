@@ -59,6 +59,7 @@ Use this section when a person asks you to trade with their money. The rules abo
 
 - They create the key at https://app.kash.bot in **Settings → API Keys**. **Read markets**, **Quote prices** and **Read portfolio** are already on. They also switch on **Read trades** and **Place trades**, and leave the rest off. No permission there allows a withdrawal: they withdraw in the app.
 - They save the key in a private file, never in the chat. If a key is pasted in the chat, ask them to revoke it and make another. Check the key's `scopes` with `GET /v1/account/keys`.
+- If a trade ends `failed` with the `errorCode` `wallet_not_delegated`, ask them to sign in to the web app and accept any wallet prompt it shows.
 - Before the first trade, save a list of what they already hold. Sell only what you bought, and keep a count of those shares for each outcome.
 - A sell is sized in USDC and is taken from the whole holding, so do not buy an outcome they already hold unless they ask you to. If they do, tell them that a later sell can take some of their own shares, and round the amount down, not up.
 
@@ -82,7 +83,7 @@ Use this section when a person asks you to trade with their money. The rules abo
 - the least that will arrive
 - the network and the full address
 
-Then wait for a yes to those figures. Only after it, use `--yes` or send `POST /v1/withdrawals`. If a figure, the network or the address changes, show them again and wait for a new yes.
+Then wait for a yes to those figures. Only after it, use `--yes` or send `POST /v1/withdrawals`. Quote again just before you send. If a figure, the network or the address changes, show them again and wait for a new yes.
 
 **Stop if Kash refuses the location or the Terms**: `LOCATION_REFUSED`, `SIGNUP_LOCATION_REFUSED` or `TERMS_VERSION_MISMATCH`. Tell the person. Never try from another location, or through a VPN or proxy. If the Terms have a new version, the person must read and accept it before you go on.
 
@@ -254,7 +255,7 @@ From CLI 0.5.0, exit code `3` means the outcome is unknown and `4` that the requ
 
 ### 5. Sell
 
-On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives. This sells part of a position, so the amount is rounded down:
+On a sell, `amount` is the USDC you want to receive, not a number of shares. Read the position, quote the shares to sell, then sell for the USDC the quote gives. This sells part of a position, so the amount is rounded down. If the price falls before the trade runs, more shares are sold to reach the amount:
 
 ```bash
 kash portfolio positions --json     # `shares` has 18 decimals: 18500000000000000000 is 18.5
@@ -327,7 +328,7 @@ curl -sS "https://api.kash.bot/v1/withdrawals/quote?amountAtomic=5000000&network
   -H "X-API-Key: $(jq -r .key "$KEY_FILE")"
 ```
 
-If `refusal` is not `null`, stop and tell the person. Otherwise show them the amount that leaves, the most the fees can be (`maxNetworkFeeAtomic` plus `maxBridgeCostAtomic`), the least that will arrive (`minimumDeliveredAtomic`), the network and the full address. **Being asked to withdraw is not the yes. Wait for a yes to those figures.** Only then:
+If `refusal` is not `null`, stop and tell the person. Otherwise show them the amount that leaves, the most the fees can be (`maxNetworkFeeAtomic` plus `maxBridgeCostAtomic`), the least that will arrive (`minimumDeliveredAtomic`), the network and the full address. **Being asked to withdraw is not the yes. Wait for a yes to those figures.** Quote again just before you send, and if a figure has changed, show them and ask again. Only then:
 
 ```bash
 PAYOUT_ID="$HOME/.kash-payout-1.id"   # a new name for each new withdrawal
@@ -336,6 +337,14 @@ KASH_API_KEY="$(jq -r .key "$KEY_FILE")" kash withdraw 5 --to <address> --idempo
 ```
 
 The amount is what leaves the balance; fees come out of it. Over HTTP, and to follow the withdrawal: https://docs.kash.bot/developer-docs/rest-api/move-money.
+
+If you made the key for this one withdrawal, revoke it once the withdrawal is `completed` or `failed`, unless the person wants to keep it. Do not revoke it earlier: a withdrawal that has not been sent yet then ends `failed`.
+
+```bash
+kash keys revoke "$(jq -r .id "$KEY_FILE")" && rm "$KEY_FILE"
+```
+
+Over HTTP, send `POST /v1/accounts/{signupId}/keys/{keyId}/revoke` with the account secret in the body.
 
 ## Common gotchas
 
