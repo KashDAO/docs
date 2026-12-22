@@ -50,7 +50,7 @@ With `--idempotency-key`, the run repeats the withdrawal that key made before, o
 **An agent must not pass `--yes` until the person has said yes to the figures. Being asked to withdraw is not that yes.** First read [`GET /v1/withdrawals/quote`](/developer-docs/rest-api/move-money#3-quote-the-withdrawal), which sends nothing. Show the amount that leaves, the most the fees can be, the least that will arrive, the network and the full address, and wait for the answer.
 </Warning>
 
-Give each account its own profile and folder: see [More than one account](/developer-docs/cli/overview#more-than-one-account).
+Give each account its own profile and folder: see [More than one account](/developer-docs/cli/overview#more-than-one-account). If your key was made in the Kash web app, withdraw in the web app. This block is for a profile made with `kash signup`.
 
 ```bash
 # One key for each withdrawal, saved before it is sent. Running this again repeats the same withdrawal.

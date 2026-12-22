@@ -22,5 +22,5 @@ With `--json` it prints the balance resource: `{ usdcAtomic, pendingWithdrawalsA
 ```bash
 unset KASH_API_KEY KASH_BASE_URL
 kash balance --profile <profile>
-kash balance --json | jq -r .availableAtomic
+kash balance --profile <profile> --json | jq -r .availableAtomic
 ```
