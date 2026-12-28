@@ -107,6 +107,15 @@ Response `200`: `{ trade, data, _meta }` with the trade in `pending`.
 
 Errors: `404 RESOURCE_NOT_FOUND`, `409 TRADE_NOT_AWAITING_CONFIRMATION`, `409 CONFIRMATION_TOKEN_INVALID`, `409 CONFIRMATION_TOKEN_USED` (single-use), `409 CONFIRMATION_EXPIRED`. Release goes through the same admission control as create (`429 TRADE_IN_FLIGHT_LIMIT_EXCEEDED`, `503 TRADE_ADMISSION_BUSY`); a refused confirm writes nothing, so the token stays valid for a retry until it expires.
 
+A `503 DEPENDENCY_UNAVAILABLE` from confirm does not tell you whether the trade was released. Do not place another trade. Read this one with `GET /v1/trades/{id}`:
+
+* `pending_confirmation`: it was not released. Confirm again with the same token before `confirmation.expiresAt`.
+* `pending`, `validating` or `executing`: it was released and is going through. Do not confirm it again.
+* `completed`: it is done.
+* `failed` or `rejected`: it did not go through. Check `GET /v1/portfolio/positions` before you place a new one.
+
+If you confirm again and get `409 TRADE_NOT_AWAITING_CONFIRMATION`, read the trade in the same way before you do anything else.
+
 ## `GET /v1/trades`
 
 Your trades, newest first, cursor-paginated.
