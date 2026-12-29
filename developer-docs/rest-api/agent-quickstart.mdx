@@ -411,7 +411,7 @@ kash account events --profile "$PROFILE"
 kash keys list --profile "$PROFILE"
 ```
 
-The CLI keeps the account secret and the first key in private files and prints neither. If the outcome of a trade or a withdrawal is not known, run the command it prints, never a new one: see [exit codes](/developer-docs/cli/overview#exit-codes). For a withdrawal, put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.
+The CLI keeps the account secret and the first key in private files and prints neither. If the outcome of a trade or a withdrawal is not known, run the command it prints, never a new one: see [exit codes](/developer-docs/cli/overview#exit-codes). For a withdrawal, put the same `KASH_API_KEY=…` in front of it. The printed command never contains the key: from 0.6.0 it says `--key-from env`, and stops if `KASH_API_KEY` is empty.
 
 ## If something goes wrong
 

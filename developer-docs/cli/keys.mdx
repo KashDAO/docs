@@ -30,7 +30,7 @@ List the account's API keys, newest first (revoked ones included).
 
 ### `kash keys create`
 
-Issue an API key with the account secret (agent accounts; shown once).
+Issue an API key with the account secret and save it in a private file (agent accounts).
 
 **Options**
 
@@ -38,7 +38,10 @@ Issue an API key with the account secret (agent accounts; shown once).
 | --- | --- |
 | `--name <name>` | a label for the key, 1 to 80 characters |
 | `--scopes <a,b>` | scopes, comma-separated (default: the agent scopes; `withdrawals:write` only when named) |
-| `--webhook-url <url>` | deliver the key's webhooks to this HTTPS URL (its signing secret is printed once) |
+| `--webhook-url <url>` | deliver the key's webhooks to this HTTPS URL (its signing secret is saved in a private file) |
+| `-o, --out <path>` | save the key in this new file (mode 0600; default: a new file beside the config file) |
+| `--show-key` | print the key and its signing secret instead of saving them: whatever reads the output holds them |
+| `--show-secret` | print the signing secret of `--webhook-url` instead of saving it |
 | `--store` | replace the profile's API key with the new key and print only its prefix |
 
 ### `kash keys revoke`
@@ -57,11 +60,11 @@ Revoke a key of the account with the account secret, or the profile key (`--self
 
 `kash keys list` uses the profile's API key. It prints each key's id, name, prefix, scopes, when it was created and last used, and whether it is active or revoked, never a key itself. With `--json` it prints `{ data, pagination, count }`.
 
-`kash keys create` prints the new key once, for handing to another program; with `--json` it prints `{ id, prefix, name, scopes, tier, createdAt, key, stored: false }`. With `--store` it becomes the profile's own key instead and only its prefix is printed (`--json`: the same fields without `key`, and `stored: true`). Without `--scopes` a key holds `markets:read`, `markets:quote`, `portfolio:read`, `trades:read`, `trades:write` and `webhooks:manage`; `--scopes` takes each of the nine scopes a user key may hold at most once, `withdrawals:write` included. With `--webhook-url`, the key's webhooks are delivered to that URL, and the signing secret is printed once (`webhookSecret` with `--json`). An interrupted request must be resumed with the same URL. An account holds at most 5 active keys: past that the command stops with `CONFLICT` and points at `kash keys revoke` and `kash recover`. If it is interrupted, run it again with the same `--name` and `--scopes`: a key the first run was issued but never printed is revoked, and a new one is issued. If two such runs overlap, one gets a key and the other stops with `CONFLICT`. If the output is closed before a new key is read, the command names the key to revoke.
+From 0.6.0, `kash keys create` saves the new key in a new private file and prints the file's path, never the key; with `--json` it prints `{ id, prefix, name, scopes, tier, createdAt, stored: false, keyFile }`. 0.5.0 prints the key itself, in `key` with `--json`, and has no `--out`, `--show-key` or `--show-secret`. With `--store` it becomes the profile's own key instead and only its prefix is printed (`--json`: the same fields without `keyFile`, and `stored: true`). Without `--scopes` a key holds `markets:read`, `markets:quote`, `portfolio:read`, `trades:read`, `trades:write` and `webhooks:manage`; `--scopes` takes each of the nine scopes a user key may hold at most once, `withdrawals:write` included. With `--webhook-url`, the key's webhooks are delivered to that URL, and the signing secret is saved in a private file too (`webhookSecretFile` with `--json`). An interrupted request must be resumed with the same URL. An account holds at most 5 active keys: past that the command stops with `CONFLICT` and points at `kash keys revoke` and `kash recover`. If it is interrupted, run it again with the same `--name` and `--scopes`: a key the first run was issued but never saved is revoked, and a new one is issued. If two such runs overlap, one gets a key and the other stops with `CONFLICT`. If the output is closed before it is read, the command says on stderr which file holds the key.
 
 `kash keys revoke` takes a key id or `--self`, exactly one. With a key id it uses the account secret; `--self` revokes the key the run sends, with that key, and removes it from the profile (a key from `KASH_API_KEY` is left for you to unset). A revoked key stops working within 60 seconds. A withdrawal it requested that has not been sent yet is not sent and ends `failed`, so wait for its withdrawals to finish first. With `--json` it prints `{ revoked: true, keyId, self, profileKeyCleared }`.
 
-The key is printed to standard output, so send it straight to a private file. An agent's session or a CI job can log whatever is printed. With `--json`, an error goes to the same output: here it is shown, and the file gets its final name only when it holds a key.
+This block saves the answer in a private file: from 0.6.0 the answer holds the key's id and the path of the key's file, and in 0.5.0 it holds the key itself. With `--json`, an error goes to the same output: here it is shown, and the file gets its final name only when a key was issued. To use the key from 0.6.0, name its file: `kash --key-from file:<path> …`.
 
 ```bash
 PROFILE="<profile>"

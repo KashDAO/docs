@@ -38,19 +38,16 @@ Rotate the webhook signing secret for the current API key.
 | Flag | Description |
 | --- | --- |
 | `-y, --yes` | skip the interactive confirmation (required for `--json` `--quiet`) |
+| `-o, --out <path>` | save the secret in this new file (mode 0600; default: a new file beside the config file) |
+| `--show-secret` | print the secret instead of saving it |
 
-It prints the new secret once, so send it to a private file. An error goes to the same file with `--json`, and is shown here:
+From 0.6.0 it saves the new secret in a private file and prints the file's path (`webhookSecretFile` with `--json`), never the secret. `--out <path>` chooses the file.
 
 ```bash
-# For another rotation, use a new file name.
+# Needs 0.6.0 or later: 0.5.0 prints the secret.
 PROFILE="<profile>"
 unset KASH_API_KEY KASH_BASE_URL
-SECRET_FILE="$HOME/.kash-agents/$PROFILE/webhook-secret-new.json"
-(
-  umask 077
-  mkdir -p "$HOME/.kash-agents/$PROFILE"
-  kash webhooks rotate-secret --profile "$PROFILE" --yes --json --quiet > "$SECRET_FILE" || { jq .error "$SECRET_FILE"; exit 1; }
-)
+kash webhooks rotate-secret --profile "$PROFILE" --yes
 ```
 
 ### `kash webhooks redeliver`

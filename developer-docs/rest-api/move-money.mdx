@@ -86,7 +86,7 @@ PAYOUT_KEY="$(jq -r '.key // empty' "$HOME/.kash-agents/$PROFILE/payout-key.json
 KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 ```
 
-If the outcome of the withdrawal is not known, run the command it prints, never a new one. Put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.
+If the outcome of the withdrawal is not known, run the command it prints, never a new one. Put the same `KASH_API_KEY=…` in front of it. The printed command never contains the key: from 0.6.0 it says `--key-from env`, and stops if `KASH_API_KEY` is empty.
 
 ## 1. Fund the account
 

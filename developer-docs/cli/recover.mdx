@@ -21,12 +21,13 @@ kash recover [options]
 | --- | --- |
 | `--name <name>` | a label for the new key, 1 to 80 characters |
 | `--scopes <a,b>` | scopes of the new key, comma-separated (default: the agent scopes) |
-| `--webhook-url <url>` | deliver the new key's webhooks to this HTTPS URL (its signing secret is printed once) |
+| `--webhook-url <url>` | deliver the new key's webhooks to this HTTPS URL (its signing secret is saved in a private file) |
+| `--show-secret` | print the signing secret instead of saving it |
 | `-y, --yes` | recover without asking (required without a terminal, and with `--json` or `--quiet`) |
 
 Use it when the profile's key is lost. If [`kash account events`](/developer-docs/cli/account) shows a key you did not make, someone else may hold the account secret: [rotate the secret first](/developer-docs/cli/account), then recover, or they can issue another key. The command uses the account secret stored in the profile, stores the new key as the profile's API key, and prints how many keys it revoked. Every revoked key stops working within 60 seconds. The account secret stays the same.
 
-At a terminal it asks before revoking anything. Without a terminal, or with `--json` or `--quiet`, it needs `--yes`; otherwise it stops with `INVALID_INPUT` and sends nothing. It prints the profile and the new key's prefix and scopes, never the key; with `--json` it prints `{ signupId, profile, configFile, key: { id, prefix, scopes }, revokedCount }`, and with `--webhook-url` also the new `webhookSecret`, once. If it is interrupted, run it again with the same `--name` and `--scopes`: it finishes the same recovery. Kash keeps the request's record, not the key, for 24 hours, so a recovery left pending for longer starts afresh, which revokes every active key again.
+At a terminal it asks before revoking anything. Without a terminal, or with `--json` or `--quiet`, it needs `--yes`; otherwise it stops with `INVALID_INPUT` and sends nothing. It prints the profile and the new key's prefix and scopes, never the key; with `--json` it prints `{ signupId, profile, configFile, key: { id, prefix, scopes }, revokedCount }`, and with `--webhook-url` also `webhookSecretFile`, the private file that holds the new signing secret. 0.5.0 prints the secret instead, in `webhookSecret`, and has no `--show-secret`. If it is interrupted, run it again with the same `--name` and `--scopes`: it finishes the same recovery. Kash keeps the request's record, not the key, for 24 hours, so a recovery left pending for longer starts afresh, which revokes every active key again.
 
 ```bash
 kash recover --name recovered --profile <profile>

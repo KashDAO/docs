@@ -55,8 +55,8 @@ Environment variables override on-disk config; per-invocation flags (`--base-url
 Several agents or accounts can share one home folder. Give each account its own profile, and its own folder with the same name for the files your commands save: `~/.kash-agents/<profile>/`. The examples in these docs use that folder. Replace `<profile>` with a name of your own: letters, digits, `_`, `.` and `-`. If the account already has a profile, use that name.
 
 - **Pass `--profile <profile>` to every command that uses an account.** Without it, the CLI uses `KASH_PROFILE`, then the profile last chosen with `kash config use`, `kash setup` or `kash auth set-key --activate`, then `default`. That can be another account.
-- **`KASH_PROFILE` does not cover every command.** In 0.5.0, `kash auth set-key`, `kash auth logout` and `kash config set` ignore it and change the profile last chosen. `kash setup` uses `--profile` or asks for a name, but `kash setup --yes` without `--profile` does not ask: it writes to `default`. Pass `--profile` to these commands.
-- **`KASH_API_KEY` and `KASH_BASE_URL` override the profile, even with `--profile`.** Unset them, unless a command needs another key of the same account, as a withdrawal can. If `KASH_API_KEY` is your only credential, as in CI with one account, leave out the `unset` line in these examples.
+- **In 0.5.0, `KASH_PROFILE` does not cover every command.** `kash auth set-key`, `kash auth logout` and `kash config set` ignore it and change the profile last chosen, and `kash setup --yes` without `--profile` writes to `default`. From 0.6.0 these commands follow it. Pass `--profile` to them, which works in both.
+- **`KASH_API_KEY` and `KASH_BASE_URL` override the profile, even with `--profile`.** Unset them, unless a command needs another key of the same account, as a withdrawal can. If `KASH_API_KEY` is your only credential, as in CI with one account, leave out the `unset` line in these examples. From 0.6.0, `--key-from profile` uses the profile's own key and address for one command, whatever these variables hold.
 - **`kash config reset` deletes every profile and every stored account secret, not one account.** It ignores `--profile`, and Kash cannot recover a lost secret. To remove one profile, use [`kash config remove <profile>`](/developer-docs/cli/config).
 
 <Warning>
@@ -163,7 +163,7 @@ kash explain INSUFFICIENT_SCOPE
 kash explain RATE_LIMITED --json
 ```
 
-Two commands print a new secret, so send their output straight to a private file: [`kash keys create`](/developer-docs/cli/keys) and [`kash webhooks rotate-secret`](/developer-docs/cli/webhooks).
+From 0.6.0, [`kash keys create`](/developer-docs/cli/keys) and [`kash webhooks rotate-secret`](/developer-docs/cli/webhooks) save the new secret in a private file and print the file's path, not the secret. 0.5.0 prints the secret, so send its output straight to a private file.
 
 Every command supports `--help` for full usage and examples. The pages in this section are the structured reference for each command.
 

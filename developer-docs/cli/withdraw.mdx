@@ -72,4 +72,4 @@ PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-withdraw-2.id"
 KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 10.5 --to <0x-address> --network base --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE" --yes --json --quiet
 ```
 
-If you run the command it printed, put the same `KASH_API_KEY=…` in front of it: the printed command leaves it out.
+If you run the command it printed, put the same `KASH_API_KEY=…` in front of it. The printed command never contains the key: from 0.6.0 it says `--key-from env`, and stops if `KASH_API_KEY` is empty.
