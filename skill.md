@@ -350,7 +350,9 @@ Quote first. `kash withdraw --yes` does not stop to ask, and with `--idempotency
 ```bash
 PROFILE="<profile>"
 KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
+# The key itself, or the file that holds it: that depends on the CLI version.
 PAYOUT_KEY="$(jq -r '.key // empty' "$KEY_FILE")"
+[ -n "$PAYOUT_KEY" ] || PAYOUT_KEY="$(cat "$(jq -r '.keyFile // empty' "$KEY_FILE")")"
 curl -sS "https://api.kash.bot/v1/withdrawals/quote?amountAtomic=5000000&network=solana&address=<address>" \
   -H "X-API-Key: ${PAYOUT_KEY:?no payout key}"
 ```
@@ -364,7 +366,9 @@ KEY_FILE="$HOME/.kash-agents/$PROFILE/payout-key.json"
 # For a new withdrawal, use a new file name.
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+# The key itself, or the file that holds it: that depends on the CLI version.
 PAYOUT_KEY="$(jq -r '.key // empty' "$KEY_FILE")"
+[ -n "$PAYOUT_KEY" ] || PAYOUT_KEY="$(cat "$(jq -r '.keyFile // empty' "$KEY_FILE")")"
 KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE" --yes
 ```
 

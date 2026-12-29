@@ -131,7 +131,9 @@ PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-overview-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
 # Quotes, asks to confirm, then waits; needs withdrawals:write
 # Agent accounts only. The payout key file comes from step 6 of the CLI steps in the agent quick start.
+# The key itself, or the file that holds it: that depends on the CLI version.
 PAYOUT_KEY="$(jq -r '.key // empty' "$HOME/.kash-agents/$PROFILE/payout-key.json")"
+[ -n "$PAYOUT_KEY" ] || PAYOUT_KEY="$(cat "$(jq -r '.keyFile // empty' "$HOME/.kash-agents/$PROFILE/payout-key.json")")"
 KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 25 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 kash withdrawals list --profile "$PROFILE"
 

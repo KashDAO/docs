@@ -401,7 +401,9 @@ PAYOUTS="$HOME/.kash-agents/$PROFILE/payout-key.json"
 # the quote (step 6 above) and said yes to its figures. Being asked to withdraw is not that yes.
 PAYOUT_ID="$HOME/.kash-agents/$PROFILE/payout-quickstart-1.id"
 [ -s "$PAYOUT_ID" ] || uuidgen > "$PAYOUT_ID"
+# The key itself, or the file that holds it: that depends on the CLI version.
 PAYOUT_KEY="$(jq -r '.key // empty' "$PAYOUTS")"
+[ -n "$PAYOUT_KEY" ] || PAYOUT_KEY="$(cat "$(jq -r '.keyFile // empty' "$PAYOUTS")")"
 KASH_API_KEY="${PAYOUT_KEY:?no payout key}" kash withdraw 5 --to <address> --idempotency-key "$(cat "$PAYOUT_ID")" --profile "$PROFILE"
 
 # Step 7.
