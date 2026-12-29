@@ -44,10 +44,11 @@ Rotate the webhook signing secret for the current API key.
 From 0.6.0 it saves the new secret in a private file and prints the file's path (`webhookSecretFile` with `--json`), never the secret. `--out <path>` chooses the file.
 
 ```bash
-# Needs 0.6.0 or later: 0.5.0 prints the secret.
+# Needs 0.6.0 or later: 0.5.0 stops at --out and rotates nothing. For another rotation, use a new file name.
 PROFILE="<profile>"
 unset KASH_API_KEY KASH_BASE_URL
-kash webhooks rotate-secret --profile "$PROFILE" --yes
+mkdir -p "$HOME/.kash-agents/$PROFILE"
+kash webhooks rotate-secret --profile "$PROFILE" --yes --out "$HOME/.kash-agents/$PROFILE/webhook-secret-new"
 ```
 
 ### `kash webhooks redeliver`
